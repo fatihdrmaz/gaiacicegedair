@@ -17,6 +17,21 @@ const container = {
   maxWidth: "560px",
 };
 
+const STATUS_TEXT_EN: Record<string, { title: string; body: string }> = {
+  paid: {
+    title: "Your payment has been received",
+    body: "We have received your card payment and your order has been added to our production schedule. You can track it from your corporate portal.",
+  },
+  approved: {
+    title: "Your order has been approved",
+    body: "Your request has been approved by the GAIA team and added to our production schedule.",
+  },
+  delivered: {
+    title: "Your order has been delivered",
+    body: "Your flowers have been delivered. Thank you for choosing us.",
+  },
+};
+
 const STATUS_TEXT: Record<string, { title: string; body: string }> = {
   paid: {
     title: "Ödemeniz alındı",
@@ -36,14 +51,16 @@ export function SiparisDurumuEmail({
   recipientName,
   orderType,
   status,
+  lang = "tr",
 }: {
   recipientName: string;
   orderType: string;
   status: "paid" | "approved" | "delivered";
+  lang?: "tr" | "en";
 }) {
-  const t = STATUS_TEXT[status];
+  const t = (lang === "en" ? STATUS_TEXT_EN : STATUS_TEXT)[status];
   return (
-    <Html>
+    <Html lang={lang}>
       <Head />
       <Preview>{t.title} — GAIA Çiçeğe Dair</Preview>
       <Body style={main}>
@@ -55,9 +72,9 @@ export function SiparisDurumuEmail({
             {t.title}
           </Heading>
           <Text style={{ color: "#4a4a44", fontSize: "15px" }}>
-            Sayın {recipientName}, <strong>{orderType}</strong> talebiniz hakkında:
-            {" "}
-            {t.body}
+            {lang === "en"
+              ? <>Dear {recipientName}, an update on your request <strong>{orderType}</strong>:{" "}{t.body}</>
+              : <>Sayın {recipientName}, <strong>{orderType}</strong> talebiniz hakkında:{" "}{t.body}</>}
           </Text>
           <Hr />
           <Text style={{ color: "#8a8a82", fontSize: "12px" }}>

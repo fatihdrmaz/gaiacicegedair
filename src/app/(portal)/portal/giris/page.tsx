@@ -1,2 +1,10 @@
 import { PortalLogin } from '@/components/portal/auth';
-export default function GirisPage() { return <PortalLogin />; }
+import { FloatingLangSwitch } from '@/components/portal/i18n';
+export default function GirisPage() {
+  return (
+    <>
+      <FloatingLangSwitch />
+      <PortalLogin />
+    </>
+  );
+}

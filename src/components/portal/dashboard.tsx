@@ -7,13 +7,21 @@ import { Icons } from '@/components/shared/icons';
 import {
   PortalCard, StatCard, StatusBadge, PortalButton, Avatar,
   PortalInput, PortalSelect, PortalTextarea,
-  fmtTL, fmtDate, fmtDay, relTime,
 } from '@/components/portal/ui';
+import { useT } from '@/components/portal/i18n';
 import { EVENT_COLORS, type PortalState } from '@/lib/portal-data';
 import { PHOTOS } from '@/components/site/images';
 
+type TMaybe = ReturnType<typeof useT>['tMaybe'];
+
+// Şablon anahtarı varsa arayüz dilindeki etiket, yoksa kayıttaki metin.
+function orderLabel(tMaybe: TMaybe, templateKey: string | undefined, fallback: string) {
+  return templateKey ? tMaybe(`template.${templateKey}`, fallback) : fallback;
+}
+
 export function PortalDashboard({ state }: { state: PortalState }) {
   const router = useRouter();
+  const { t, tMaybe, locale, fmtTL, fmtDay, relTime } = useT();
   const orders = state.orders || [];
   const events = state.events || [];
 
@@ -27,11 +35,12 @@ export function PortalDashboard({ state }: { state: PortalState }) {
   const pending = orders.filter(o => o.status === 'pending');
   const now0 = new Date();
   const monthKey = `${now0.getFullYear()}-${String(now0.getMonth() + 1).padStart(2, '0')}`;
-  const monthName = now0.toLocaleDateString('tr-TR', { month: 'long', year: 'numeric' });
+  const monthLabel = now0.toLocaleDateString(locale, { month: 'long', year: 'numeric' });
   const monthlyTotal = orders.filter(o => (o.date || '').startsWith(monthKey)).reduce((s, o) => s + o.amount, 0);
   const monthlyCount = orders.filter(o => (o.date || '').startsWith(monthKey)).length;
   const activeCount = orders.filter(o => !['delivered', 'rejected'].includes(o.status)).length;
   const budget = 50000;
+  const firstName = state.auth?.name?.split(' ')[0];
 
   const upcomingSpecial = events.filter(e => {
     const d = new Date(e.date);
@@ -43,28 +52,28 @@ export function PortalDashboard({ state }: { state: PortalState }) {
     <div style={{ display: 'flex', flexDirection: 'column', gap: 24 }}>
       <div>
         <h2 className="serif" style={{ fontSize: 32, fontWeight: 500, lineHeight: 1.1 }}>
-          Merhaba {state.auth?.name?.split(' ')[0] || 'tekrar hoş geldiniz'} —
+          {firstName ? t('dash.home.greeting', { name: firstName }) : t('dash.home.greetingNoName')}
         </h2>
         <p style={{ marginTop: 6, color: 'var(--ink-60)', fontSize: 15 }}>
-          Bu hafta {thisWeek.length} teslimat planlandı, {pending.length} talep onayınızı bekliyor.
+          {t('dash.home.summary', { week: thisWeek.length, pending: pending.length })}
         </p>
       </div>
 
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 16 }} className="stats-grid">
-        <StatCard label="Bu Ay Teslimat" value={monthlyCount} hint={monthName} icon="Package" />
-        <StatCard label="Bu Ay Harcama" value={fmtTL(monthlyTotal)} hint={`${Math.round((monthlyTotal / budget) * 100)}% / ${fmtTL(budget)} bütçe`} icon="Gift" />
-        <StatCard label="Bekleyen Onaylar" value={pending.length} hint="Onayınızı bekliyor" icon="Check" />
-        <StatCard label="Aktif Sipariş" value={activeCount} hint="Devam eden talepler" icon="Star" />
+        <StatCard label={t('dash.home.statMonthDeliveries')} value={monthlyCount} hint={monthLabel} icon="Package" />
+        <StatCard label={t('dash.home.statMonthSpend')} value={fmtTL(monthlyTotal)} hint={t('dash.home.budgetHint', { pct: Math.round((monthlyTotal / budget) * 100), budget: fmtTL(budget) })} icon="Gift" />
+        <StatCard label={t('dash.home.statPending')} value={pending.length} hint={t('dash.home.statPendingHint')} icon="Check" />
+        <StatCard label={t('dash.home.statActive')} value={activeCount} hint={t('dash.home.statActiveHint')} icon="Star" />
       </div>
 
       <div style={{ display: 'grid', gridTemplateColumns: '2fr 1fr', gap: 24 }} className="dash-grid">
         <PortalCard padding={0}>
           <div style={{ padding: '20px 24px', borderBottom: '1px solid var(--line)', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
             <div>
-              <h3 className="serif" style={{ fontSize: 20, fontWeight: 500 }}>Bu Hafta Teslimatlar</h3>
-              <p style={{ fontSize: 13, color: 'var(--ink-60)', marginTop: 2 }}>{thisWeek.length} sipariş — Tarih sırasıyla</p>
+              <h3 className="serif" style={{ fontSize: 20, fontWeight: 500 }}>{t('dash.home.weekTitle')}</h3>
+              <p style={{ fontSize: 13, color: 'var(--ink-60)', marginTop: 2 }}>{thisWeek.length === 1 ? t('dash.home.weekSubOne', { n: 1 }) : t('dash.home.weekSubMany', { n: thisWeek.length })}</p>
             </div>
-            <PortalButton variant="ghost" size="sm" onClick={() => router.push('/portal/siparisler')}>Tümü →</PortalButton>
+            <PortalButton variant="ghost" size="sm" onClick={() => router.push('/portal/siparisler')}>{t('dash.home.viewAll')}</PortalButton>
           </div>
           <div>
             {thisWeek.map((o, i) => (
@@ -80,14 +89,14 @@ export function PortalDashboard({ state }: { state: PortalState }) {
                 <div style={{ textAlign: 'center' }}>
                   <div className="serif" style={{ fontSize: 24, color: 'var(--accent)', lineHeight: 1 }}>{new Date(o.date).getDate()}</div>
                   <div style={{ fontSize: 10, letterSpacing: '0.15em', color: 'var(--ink-40)', textTransform: 'uppercase', marginTop: 4 }}>
-                    {new Date(o.date).toLocaleDateString('tr-TR', { month: 'short' })}
+                    {new Date(o.date).toLocaleDateString(locale, { month: 'short' })}
                   </div>
                 </div>
                 <div style={{ width: 56, height: 56, overflow: 'hidden', borderRadius: 6, background: 'var(--paper-warm)' }}>
                   <img src={(PHOTOS as any)[o.photos[0]]} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
                 </div>
                 <div style={{ minWidth: 0 }}>
-                  <div style={{ fontSize: 14, fontWeight: 500 }}>{o.type}</div>
+                  <div style={{ fontSize: 14, fontWeight: 500 }}>{orderLabel(tMaybe, o.templateKey, o.type)}</div>
                   <div style={{ fontSize: 12.5, color: 'var(--ink-60)', marginTop: 3, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                     {o.recipient} · {o.addr}
                   </div>
@@ -105,18 +114,18 @@ export function PortalDashboard({ state }: { state: PortalState }) {
         <div style={{ display: 'flex', flexDirection: 'column', gap: 24 }}>
           <PortalCard padding={0}>
             <div style={{ padding: '20px 24px', borderBottom: '1px solid var(--line)' }}>
-              <h3 className="serif" style={{ fontSize: 20, fontWeight: 500 }}>Onay Bekliyor</h3>
-              <p style={{ fontSize: 13, color: 'var(--ink-60)', marginTop: 2 }}>Bütçe üstü talepler</p>
+              <h3 className="serif" style={{ fontSize: 20, fontWeight: 500 }}>{t('dash.home.approvalTitle')}</h3>
+              <p style={{ fontSize: 13, color: 'var(--ink-60)', marginTop: 2 }}>{t('dash.home.approvalSub')}</p>
             </div>
             {pending.map((o, i) => (
               <div key={o.id} style={{
                 padding: '14px 24px', borderBottom: i < pending.length - 1 ? '1px solid var(--line)' : 'none',
               }}>
-                <div style={{ fontSize: 13, fontWeight: 500 }}>{o.type}</div>
+                <div style={{ fontSize: 13, fontWeight: 500 }}>{orderLabel(tMaybe, o.templateKey, o.type)}</div>
                 <div style={{ fontSize: 12, color: 'var(--ink-60)', marginTop: 4 }}>{o.recipient} · {fmtTL(o.amount)}</div>
                 <div style={{ marginTop: 10, display: 'flex', gap: 6 }}>
-                  <PortalButton size="sm" variant="primary" style={{ flex: 1, justifyContent: 'center' }}>Onayla</PortalButton>
-                  <PortalButton size="sm" variant="ghost">Reddet</PortalButton>
+                  <PortalButton size="sm" variant="primary" style={{ flex: 1, justifyContent: 'center' }}>{t('dash.home.approve')}</PortalButton>
+                  <PortalButton size="sm" variant="ghost">{t('dash.home.reject')}</PortalButton>
                 </div>
               </div>
             ))}
@@ -124,7 +133,7 @@ export function PortalDashboard({ state }: { state: PortalState }) {
 
           <PortalCard padding={0}>
             <div style={{ padding: '20px 24px', borderBottom: '1px solid var(--line)' }}>
-              <h3 className="serif" style={{ fontSize: 20, fontWeight: 500 }}>Yaklaşan Özel Günler</h3>
+              <h3 className="serif" style={{ fontSize: 20, fontWeight: 500 }}>{t('dash.home.upcomingTitle')}</h3>
             </div>
             {upcomingSpecial.map((e, i) => {
               const c = EVENT_COLORS[e.type] || EVENT_COLORS.gift;
@@ -140,7 +149,7 @@ export function PortalDashboard({ state }: { state: PortalState }) {
                   </div>
                   {e.suggestion && (
                     <span style={{ fontSize: 9, padding: '3px 7px', background: 'var(--accent-soft)', color: 'var(--accent-deep)', borderRadius: 999, letterSpacing: '0.1em', textTransform: 'uppercase' }}>
-                      GAIA önerisi
+                      {t('dash.home.gaiaSuggestion')}
                     </span>
                   )}
                 </div>
@@ -153,16 +162,16 @@ export function PortalDashboard({ state }: { state: PortalState }) {
       <PortalCard padding={24}>
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 20 }}>
           <div>
-            <h3 className="serif" style={{ fontSize: 20, fontWeight: 500 }}>Hızlı Başlangıç</h3>
-            <p style={{ fontSize: 13, color: 'var(--ink-60)', marginTop: 2 }}>Şablonlardan bir tane seçerek 30 saniyede sipariş verin</p>
+            <h3 className="serif" style={{ fontSize: 20, fontWeight: 500 }}>{t('dash.home.quickTitle')}</h3>
+            <p style={{ fontSize: 13, color: 'var(--ink-60)', marginTop: 2 }}>{t('dash.home.quickSub')}</p>
           </div>
         </div>
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(220px, 1fr))', gap: 14 }}>
           {[
-            { t: 'Standart Lobi', s: '8.500₺', i: 'cLobby', icon: 'Bouquet' },
-            { t: 'Toplantı Masası', s: '2.800₺', i: 'cMeeting', icon: 'Hall' },
-            { t: 'Çalışan Doğumgünü', s: '1.450₺', i: 'pBouquet', icon: 'Cake' },
-            { t: 'VIP Karşılama', s: '4.800₺', i: 'cWelcome', icon: 'Sparkle' },
+            { t: t('dash.home.tplLobby'), s: 8500, i: 'cLobby', icon: 'Bouquet' },
+            { t: t('dash.home.tplMeeting'), s: 2800, i: 'cMeeting', icon: 'Hall' },
+            { t: t('dash.home.tplBirthday'), s: 1450, i: 'pBouquet', icon: 'Cake' },
+            { t: t('dash.home.tplWelcome'), s: 4800, i: 'cWelcome', icon: 'Sparkle' },
           ].map((tpl, i) => {
             const I = (Icons as any)[tpl.icon];
             return (
@@ -179,7 +188,7 @@ export function PortalDashboard({ state }: { state: PortalState }) {
                 </div>
                 <div style={{ flex: 1, minWidth: 0 }}>
                   <div style={{ fontSize: 14, fontWeight: 500 }}>{tpl.t}</div>
-                  <div style={{ fontSize: 12, color: 'var(--ink-60)', marginTop: 2 }}>{tpl.s} itibaren</div>
+                  <div style={{ fontSize: 12, color: 'var(--ink-60)', marginTop: 2 }}>{t('dash.home.fromPrice', { price: tpl.s.toLocaleString(locale) + '₺' })}</div>
                 </div>
               </button>
             );
@@ -200,6 +209,7 @@ export function PortalDashboard({ state }: { state: PortalState }) {
 // ============ Calendar ============
 export function PortalCalendar({ state, readOnly }: { state: PortalState; readOnly?: boolean }) {
   const router = useRouter();
+  const { t, tMaybe, locale } = useT();
   const [view, setView] = useState<'month' | 'year' | 'week'>('month');
   const [cursor, setCursor] = useState<Date>(new Date());
   const orders = state.orders || [];
@@ -208,7 +218,7 @@ export function PortalCalendar({ state, readOnly }: { state: PortalState; readOn
   const allItems: any[] = [
     // Kurumsal siparişler
     ...orders.map(o => ({
-      id: o.id, date: o.date, title: o.type,
+      id: o.id, date: o.date, title: orderLabel(tMaybe, o.templateKey, o.type),
       type: o.type.toLowerCase().includes('lobi') ? 'lobi'
           : o.type.toLowerCase().includes('hediye') ? 'gift'
           : o.type.toLowerCase().includes('toplantı') ? 'meeting'
@@ -231,7 +241,7 @@ export function PortalCalendar({ state, readOnly }: { state: PortalState; readOn
       <PortalCard padding={16}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 14, flexWrap: 'wrap' }}>
           <div style={{ display: 'flex', gap: 4 }}>
-            {([['month', 'Ay'], ['year', 'Yıl'], ['week', 'Hafta']] as const).map(([v, l]) => (
+            {([['month', t('dash.cal.viewMonth')], ['year', t('dash.cal.viewYear')], ['week', t('dash.cal.viewWeek')]] as const).map(([v, l]) => (
               <button key={v} onClick={() => setView(v)} style={{
                 padding: '8px 16px', fontSize: 12.5, letterSpacing: '0.1em',
                 background: view === v ? 'var(--accent)' : 'transparent',
@@ -254,8 +264,8 @@ export function PortalCalendar({ state, readOnly }: { state: PortalState; readOn
               </button>
               <div style={{ padding: '8px 16px', fontSize: 14, fontWeight: 500, minWidth: 180, textAlign: 'center' }}>
                 {view === 'month'
-                  ? cursor.toLocaleDateString('tr-TR', { month: 'long', year: 'numeric' })
-                  : 'Hafta · ' + cursor.toLocaleDateString('tr-TR', { day: 'numeric', month: 'long' })}
+                  ? cursor.toLocaleDateString(locale, { month: 'long', year: 'numeric' })
+                  : t('dash.cal.weekOf', { date: cursor.toLocaleDateString(locale, { day: 'numeric', month: 'long' }) })}
               </div>
               <button onClick={() => {
                 const d = new Date(cursor);
@@ -274,14 +284,14 @@ export function PortalCalendar({ state, readOnly }: { state: PortalState; readOn
             {Object.entries(EVENT_COLORS).map(([k, c]) => (
               <span key={k} style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 11.5 }}>
                 <span style={{ width: 10, height: 10, borderRadius: 3, background: c.fg }} />
-                {c.label}
+                {tMaybe(`event.${k}`, c.label)}
               </span>
             ))}
           </div>
 
           {!readOnly && (
             <PortalButton variant="primary" size="md" icon={<Icons.Plus size={14} />} onClick={() => router.push('/portal/siparisler/yeni')}>
-              Yeni Etkinlik
+              {t('dash.cal.newEvent')}
             </PortalButton>
           )}
         </div>
@@ -296,6 +306,7 @@ export function PortalCalendar({ state, readOnly }: { state: PortalState; readOn
 
 export function MonthView({ cursor, items }: { cursor: Date; items: any[] }) {
   const router = useRouter();
+  const { t, weekdayName } = useT();
   const year = cursor.getFullYear();
   const month = cursor.getMonth();
   const first = new Date(year, month, 1);
@@ -314,7 +325,7 @@ export function MonthView({ cursor, items }: { cursor: Date; items: any[] }) {
   return (
     <PortalCard padding={0}>
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(7, 1fr)', borderBottom: '1px solid var(--line)' }}>
-        {['Pzt', 'Sal', 'Çar', 'Per', 'Cum', 'Cmt', 'Paz'].map(d => (
+        {Array.from({ length: 7 }, (_, i) => weekdayName(i, 'short')).map(d => (
           <div key={d} style={{ padding: '14px 16px', fontSize: 11, letterSpacing: '0.2em', textTransform: 'uppercase', color: 'var(--ink-60)', fontWeight: 500 }}>{d}</div>
         ))}
       </div>
@@ -345,7 +356,7 @@ export function MonthView({ cursor, items }: { cursor: Date; items: any[] }) {
                     );
                   })}
                   {c.items.length > 3 && (
-                    <div style={{ fontSize: 10.5, color: 'var(--ink-40)' }}>+{c.items.length - 3} daha</div>
+                    <div style={{ fontSize: 10.5, color: 'var(--ink-40)' }}>{t('dash.cal.more', { n: c.items.length - 3 })}</div>
                   )}
                 </div>
               </>
@@ -358,6 +369,7 @@ export function MonthView({ cursor, items }: { cursor: Date; items: any[] }) {
 }
 
 export function YearView({ year, items, onPick }: { year: number; items: any[]; onPick: (d: Date) => void }) {
+  const { t, monthName, weekdayName } = useT();
   return (
     <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 14 }} className="year-grid">
       {Array.from({ length: 12 }, (_, m) => {
@@ -372,12 +384,12 @@ export function YearView({ year, items, onPick }: { year: number; items: any[]; 
           <PortalCard key={m} padding={14}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 }}>
               <h4 className="serif" style={{ fontSize: 16, fontWeight: 500, color: 'var(--accent-deep)' }}>
-                {first.toLocaleDateString('tr-TR', { month: 'long' })}
+                {monthName(m, 'long')}
               </h4>
-              <button onClick={() => onPick(new Date(year, m, 1))} style={{ fontSize: 11, color: 'var(--ink-40)' }}>Aç →</button>
+              <button onClick={() => onPick(new Date(year, m, 1))} style={{ fontSize: 11, color: 'var(--ink-40)' }}>{t('dash.cal.open')}</button>
             </div>
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(7, 1fr)', gap: 2, fontSize: 10 }}>
-              {['P', 'S', 'Ç', 'P', 'C', 'C', 'P'].map((d, i) => (
+              {Array.from({ length: 7 }, (_, i) => weekdayName(i, 'short').charAt(0)).map((d, i) => (
                 <div key={i} style={{ textAlign: 'center', color: 'var(--ink-40)', padding: 2 }}>{d}</div>
               ))}
               {cells.map((d, i) => {
@@ -397,7 +409,7 @@ export function YearView({ year, items, onPick }: { year: number; items: any[]; 
               })}
             </div>
             {monthItems.length > 0 && (
-              <div style={{ marginTop: 10, fontSize: 11, color: 'var(--accent)' }}>{monthItems.length} etkinlik</div>
+              <div style={{ marginTop: 10, fontSize: 11, color: 'var(--accent)' }}>{monthItems.length === 1 ? t('dash.cal.eventsOne', { n: 1 }) : t('dash.cal.eventsMany', { n: monthItems.length })}</div>
             )}
           </PortalCard>
         );
@@ -409,6 +421,7 @@ export function YearView({ year, items, onPick }: { year: number; items: any[]; 
 
 export function WeekView({ cursor, items }: { cursor: Date; items: any[] }) {
   const router = useRouter();
+  const { locale } = useT();
   const start = new Date(cursor);
   const day = (start.getDay() + 6) % 7;
   start.setDate(start.getDate() - day);
@@ -428,7 +441,7 @@ export function WeekView({ cursor, items }: { cursor: Date; items: any[] }) {
             <div key={i} style={{ borderRight: i < 6 ? '1px solid var(--line)' : 'none', padding: 16, minHeight: 360 }}>
               <div style={{ paddingBottom: 12, borderBottom: '1px solid var(--line)', marginBottom: 12 }}>
                 <div style={{ fontSize: 11, letterSpacing: '0.18em', color: 'var(--ink-40)', textTransform: 'uppercase' }}>
-                  {d.toLocaleDateString('tr-TR', { weekday: 'short' })}
+                  {d.toLocaleDateString(locale, { weekday: 'short' })}
                 </div>
                 <div className="serif" style={{ fontSize: 28, fontWeight: 500, color: 'var(--accent-deep)' }}>{d.getDate()}</div>
               </div>
@@ -459,6 +472,7 @@ export function WeekView({ cursor, items }: { cursor: Date; items: any[] }) {
 const emptyAddr = { label: '', type: 'office', address: '', city: 'İstanbul', contactName: '', contactPhone: '' };
 
 export function PortalAddresses({ state }: { state: PortalState }) {
+  const { t } = useT();
   const addresses = state.addresses || [];
   const [showForm, setShowForm] = useState(false);
   const [form, setForm] = useState({ ...emptyAddr });
@@ -474,13 +488,13 @@ export function PortalAddresses({ state }: { state: PortalState }) {
         body: JSON.stringify(form),
       });
       const json = await res.json();
-      if (!res.ok) { setError(json.error || 'Adres eklenemedi.'); return; }
+      if (!res.ok) { setError(json.error || t('dash.addr.addFailed')); return; }
       window.location.reload();
-    } catch { setError('Bağlantı hatası.'); } finally { setBusy(false); }
+    } catch { setError(t('dash.form.connError')); } finally { setBusy(false); }
   };
 
   const remove = async (id: string) => {
-    if (!window.confirm('Bu adresi silmek istediğinize emin misiniz?')) return;
+    if (!window.confirm(t('dash.addr.confirmDelete'))) return;
     try {
       const res = await fetch('/api/portal/adres?id=' + encodeURIComponent(id), { method: 'DELETE' });
       if (res.ok) window.location.reload();
@@ -492,44 +506,44 @@ export function PortalAddresses({ state }: { state: PortalState }) {
       <div style={{ display: 'flex', alignItems: 'flex-end', justifyContent: 'space-between', flexWrap: 'wrap', gap: 14 }}>
         <div>
           <p style={{ color: 'var(--ink-60)', fontSize: 14, maxWidth: 600 }}>
-            Şirket adresleriniz, şubeleriniz ve düzenli teslimat yaptığınız müşterilerinizi tek yerden yönetin. Sipariş oluştururken bu listeden hızlıca seçim yapabilirsiniz.
+            {t('dash.addr.intro')}
           </p>
         </div>
         <PortalButton variant="primary" icon={<Icons.Plus size={14} />} onClick={() => { setForm({ ...emptyAddr }); setShowForm(v => !v); }}>
-          {showForm ? 'Vazgeç' : 'Yeni Adres'}
+          {showForm ? t('dash.form.dismiss') : t('dash.addr.new')}
         </PortalButton>
       </div>
 
       {showForm && (
         <PortalCard padding={24}>
-          <h3 className="serif" style={{ fontSize: 18, fontWeight: 500, marginBottom: 18 }}>Yeni Adres</h3>
+          <h3 className="serif" style={{ fontSize: 18, fontWeight: 500, marginBottom: 18 }}>{t('dash.addr.new')}</h3>
           <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 16 }} className="form2">
-            <PortalInput label="Etiket" required value={form.label} onChange={e => upd('label', e.target.value)} placeholder="Genel Merkez" />
-            <PortalSelect label="Tür" value={form.type} onChange={e => upd('type', e.target.value)}
-              options={[{ value: 'office', label: 'Ofis' }, { value: 'branch', label: 'Şube' }, { value: 'client', label: 'Müşteri' }]} />
-            <div style={{ gridColumn: 'span 2' }}><PortalInput label="Adres" required value={form.address} onChange={e => upd('address', e.target.value)} placeholder="Mahalle, sokak, no" /></div>
-            <PortalSelect label="Şehir" value={form.city} onChange={e => upd('city', e.target.value)} options={['İstanbul', 'Ankara', 'İzmir', 'Antalya', 'Bursa']} />
-            <PortalInput label="İletişim Kişisi" value={form.contactName} onChange={e => upd('contactName', e.target.value)} />
-            <PortalInput label="İletişim Telefonu" value={form.contactPhone} onChange={e => upd('contactPhone', e.target.value)} placeholder="+90" />
+            <PortalInput label={t('dash.addr.label')} required value={form.label} onChange={e => upd('label', e.target.value)} placeholder={t('dash.addr.labelPlaceholder')} />
+            <PortalSelect label={t('dash.addr.type')} value={form.type} onChange={e => upd('type', e.target.value)}
+              options={[{ value: 'office', label: t('dash.addr.typeOffice') }, { value: 'branch', label: t('dash.addr.typeBranch') }, { value: 'client', label: t('dash.addr.typeClient') }]} />
+            <div style={{ gridColumn: 'span 2' }}><PortalInput label={t('dash.addr.address')} required value={form.address} onChange={e => upd('address', e.target.value)} placeholder={t('dash.addr.addressPlaceholder')} /></div>
+            <PortalSelect label={t('dash.addr.city')} value={form.city} onChange={e => upd('city', e.target.value)} options={['İstanbul', 'Ankara', 'İzmir', 'Antalya', 'Bursa']} />
+            <PortalInput label={t('dash.addr.contactName')} value={form.contactName} onChange={e => upd('contactName', e.target.value)} />
+            <PortalInput label={t('dash.addr.contactPhone')} value={form.contactPhone} onChange={e => upd('contactPhone', e.target.value)} placeholder="+90" />
           </div>
           {error && <div style={{ marginTop: 14, padding: '10px 14px', background: '#fdeaea', color: '#9b2c2c', borderRadius: 6, fontSize: 13 }}>{error}</div>}
           <div style={{ marginTop: 18, display: 'flex', justifyContent: 'flex-end', gap: 8 }}>
-            <PortalButton variant="ghost" onClick={() => setShowForm(false)}>İptal</PortalButton>
-            <PortalButton variant="primary" onClick={save} disabled={busy}>{busy ? 'Kaydediliyor…' : 'Kaydet'}</PortalButton>
+            <PortalButton variant="ghost" onClick={() => setShowForm(false)}>{t('common.cancel')}</PortalButton>
+            <PortalButton variant="primary" onClick={save} disabled={busy}>{busy ? t('common.saving') : t('common.save')}</PortalButton>
           </div>
         </PortalCard>
       )}
 
       {addresses.length === 0 && !showForm && (
-        <div style={{ padding: 60, textAlign: 'center', color: 'var(--ink-60)' }}>Henüz adres eklenmemiş.</div>
+        <div style={{ padding: 60, textAlign: 'center', color: 'var(--ink-60)' }}>{t('dash.addr.empty')}</div>
       )}
 
       <PortalCard padding={0}>
         <div style={{ display: 'grid', gridTemplateColumns: '2fr 2fr 1.5fr 1fr 60px', padding: '14px 24px', borderBottom: '1px solid var(--line)', fontSize: 11, letterSpacing: '0.18em', textTransform: 'uppercase', color: 'var(--ink-60)', fontWeight: 500, gap: 16 }}>
-          <div>Etiket & Şehir</div>
-          <div>Adres</div>
-          <div>İletişim</div>
-          <div style={{ textAlign: 'right' }}>Sipariş</div>
+          <div>{t('dash.addr.colLabelCity')}</div>
+          <div>{t('dash.addr.address')}</div>
+          <div>{t('dash.addr.colContact')}</div>
+          <div style={{ textAlign: 'right' }}>{t('dash.addr.colOrders')}</div>
           <div />
         </div>
         {addresses.map((a, i) => (
@@ -541,7 +555,7 @@ export function PortalAddresses({ state }: { state: PortalState }) {
             <div>
               <div style={{ fontSize: 14, fontWeight: 500, display: 'flex', alignItems: 'center', gap: 8 }}>
                 {a.label}
-                {a.type === 'client' && <span style={{ fontSize: 9, padding: '2px 6px', borderRadius: 999, background: 'var(--accent-soft)', color: 'var(--accent-deep)', letterSpacing: '0.1em', textTransform: 'uppercase' }}>Müşteri</span>}
+                {a.type === 'client' && <span style={{ fontSize: 9, padding: '2px 6px', borderRadius: 999, background: 'var(--accent-soft)', color: 'var(--accent-deep)', letterSpacing: '0.1em', textTransform: 'uppercase' }}>{t('dash.addr.typeClient')}</span>}
               </div>
               <div style={{ fontSize: 12, color: 'var(--ink-60)', marginTop: 2 }}>{a.city}</div>
             </div>
@@ -552,10 +566,10 @@ export function PortalAddresses({ state }: { state: PortalState }) {
             </div>
             <div style={{ textAlign: 'right' }}>
               <div className="serif" style={{ fontSize: 22, color: 'var(--accent)' }}>{a.usage}</div>
-              <div style={{ fontSize: 11, color: 'var(--ink-40)' }}>teslimat</div>
+              <div style={{ fontSize: 11, color: 'var(--ink-40)' }}>{a.usage === 1 ? t('dash.addr.deliveriesOne') : t('dash.addr.deliveriesMany')}</div>
             </div>
             <div style={{ display: 'flex', gap: 6, justifyContent: 'flex-end' }}>
-              <button onClick={() => remove(a.id)} title="Sil" style={{ padding: 6, color: 'var(--ink-60)', background: 'transparent', border: 'none', cursor: 'pointer' }}><Icons.Trash size={15} /></button>
+              <button onClick={() => remove(a.id)} title={t('common.delete')} style={{ padding: 6, color: 'var(--ink-60)', background: 'transparent', border: 'none', cursor: 'pointer' }}><Icons.Trash size={15} /></button>
             </div>
           </div>
         ))}
@@ -567,10 +581,10 @@ export function PortalAddresses({ state }: { state: PortalState }) {
             <Icons.Upload size={20} />
           </div>
           <div style={{ flex: 1 }}>
-            <div style={{ fontSize: 14, fontWeight: 500 }}>Toplu adres yükle</div>
-            <div style={{ fontSize: 12.5, color: 'var(--ink-60)', marginTop: 2 }}>CSV dosyasıyla 100+ adresi tek seferde yükleyin — şube, müşteri ve çalışan listeleri için.</div>
+            <div style={{ fontSize: 14, fontWeight: 500 }}>{t('dash.addr.bulkTitle')}</div>
+            <div style={{ fontSize: 12.5, color: 'var(--ink-60)', marginTop: 2 }}>{t('dash.addr.bulkSub')}</div>
           </div>
-          <PortalButton variant="ghost">CSV Yükle</PortalButton>
+          <PortalButton variant="ghost">{t('dash.addr.bulkButton')}</PortalButton>
         </div>
       </PortalCard>
     </div>
@@ -581,6 +595,7 @@ export function PortalAddresses({ state }: { state: PortalState }) {
 const emptyEmp = { fullName: '', department: '', email: '', birthDate: '', startDate: '', notes: '' };
 
 export function PortalEmployees({ state }: { state: PortalState }) {
+  const { t, locale, fmtDate } = useT();
   const employees = state.employees || [];
   const [showForm, setShowForm] = useState(false);
   const [form, setForm] = useState({ ...emptyEmp });
@@ -596,13 +611,13 @@ export function PortalEmployees({ state }: { state: PortalState }) {
         body: JSON.stringify(form),
       });
       const json = await res.json();
-      if (!res.ok) { setError(json.error || 'Çalışan eklenemedi.'); return; }
+      if (!res.ok) { setError(json.error || t('dash.emp.addFailed')); return; }
       window.location.reload();
-    } catch { setError('Bağlantı hatası.'); } finally { setBusy(false); }
+    } catch { setError(t('dash.form.connError')); } finally { setBusy(false); }
   };
 
   const remove = async (id: string) => {
-    if (!window.confirm('Bu çalışanı silmek istediğinize emin misiniz?')) return;
+    if (!window.confirm(t('dash.emp.confirmDelete'))) return;
     try {
       const res = await fetch('/api/portal/calisan?id=' + encodeURIComponent(id), { method: 'DELETE' });
       if (res.ok) window.location.reload();
@@ -614,34 +629,34 @@ export function PortalEmployees({ state }: { state: PortalState }) {
       <div style={{ display: 'flex', alignItems: 'flex-end', justifyContent: 'space-between', flexWrap: 'wrap', gap: 14 }}>
         <div>
           <p style={{ color: 'var(--ink-60)', fontSize: 14, maxWidth: 600 }}>
-            Çalışan doğum günleri, işe başlama tarihleri ve özel günler — GAIA otomatik olarak yaklaşan tarihlerde hatırlatır ve hediye önerisi sunar.
+            {t('dash.emp.intro')}
           </p>
         </div>
         <PortalButton variant="primary" icon={<Icons.Plus size={14} />} onClick={() => { setForm({ ...emptyEmp }); setShowForm(v => !v); }}>
-          {showForm ? 'Vazgeç' : 'Yeni Çalışan'}
+          {showForm ? t('dash.form.dismiss') : t('dash.emp.new')}
         </PortalButton>
       </div>
 
       {showForm && (
         <PortalCard padding={24}>
-          <h3 className="serif" style={{ fontSize: 18, fontWeight: 500, marginBottom: 18 }}>Yeni Çalışan</h3>
+          <h3 className="serif" style={{ fontSize: 18, fontWeight: 500, marginBottom: 18 }}>{t('dash.emp.new')}</h3>
           <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 16 }} className="form2">
-            <PortalInput label="Ad Soyad" required value={form.fullName} onChange={e => upd('fullName', e.target.value)} />
-            <PortalInput label="Departman / Görev" value={form.department} onChange={e => upd('department', e.target.value)} />
-            <PortalInput label="E-posta" type="email" value={form.email} onChange={e => upd('email', e.target.value)} />
-            <PortalInput label="Doğum Tarihi" type="date" value={form.birthDate} onChange={e => upd('birthDate', e.target.value)} />
-            <PortalInput label="İşe Başlama" type="date" value={form.startDate} onChange={e => upd('startDate', e.target.value)} />
+            <PortalInput label={t('dash.emp.fullName')} required value={form.fullName} onChange={e => upd('fullName', e.target.value)} />
+            <PortalInput label={t('dash.emp.department')} value={form.department} onChange={e => upd('department', e.target.value)} />
+            <PortalInput label={t('dash.emp.email')} type="email" value={form.email} onChange={e => upd('email', e.target.value)} />
+            <PortalInput label={t('dash.emp.birthDate')} type="date" value={form.birthDate} onChange={e => upd('birthDate', e.target.value)} />
+            <PortalInput label={t('dash.emp.startDate')} type="date" value={form.startDate} onChange={e => upd('startDate', e.target.value)} />
           </div>
           {error && <div style={{ marginTop: 14, padding: '10px 14px', background: '#fdeaea', color: '#9b2c2c', borderRadius: 6, fontSize: 13 }}>{error}</div>}
           <div style={{ marginTop: 18, display: 'flex', justifyContent: 'flex-end', gap: 8 }}>
-            <PortalButton variant="ghost" onClick={() => setShowForm(false)}>İptal</PortalButton>
-            <PortalButton variant="primary" onClick={save} disabled={busy}>{busy ? 'Kaydediliyor…' : 'Kaydet'}</PortalButton>
+            <PortalButton variant="ghost" onClick={() => setShowForm(false)}>{t('common.cancel')}</PortalButton>
+            <PortalButton variant="primary" onClick={save} disabled={busy}>{busy ? t('common.saving') : t('common.save')}</PortalButton>
           </div>
         </PortalCard>
       )}
 
       {employees.length === 0 && !showForm && (
-        <div style={{ padding: 60, textAlign: 'center', color: 'var(--ink-60)' }}>Henüz çalışan eklenmemiş.</div>
+        <div style={{ padding: 60, textAlign: 'center', color: 'var(--ink-60)' }}>{t('dash.emp.empty')}</div>
       )}
 
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(260px, 1fr))', gap: 16 }}>
@@ -653,6 +668,7 @@ export function PortalEmployees({ state }: { state: PortalState }) {
           if (thisYearBday < today) thisYearBday.setFullYear(today.getFullYear() + 1);
           const days = Math.ceil((thisYearBday.getTime() - today.getTime()) / (1000 * 60 * 60 * 24));
           const upcoming = hasBday && days <= 30;
+          const [bdayBefore, bdayAfter = ''] = t('dash.emp.bdaySoon').split('{days}');
 
           return (
             <PortalCard key={e.id} padding={20}>
@@ -662,21 +678,21 @@ export function PortalEmployees({ state }: { state: PortalState }) {
                   <div style={{ fontSize: 14, fontWeight: 500, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{e.name}</div>
                   <div style={{ fontSize: 12, color: 'var(--ink-60)', marginTop: 2 }}>{e.role}</div>
                 </div>
-                <button onClick={() => remove(e.id)} title="Sil" style={{ padding: 4, color: 'var(--ink-40)', background: 'transparent', border: 'none', cursor: 'pointer' }}><Icons.Trash size={14} /></button>
+                <button onClick={() => remove(e.id)} title={t('common.delete')} style={{ padding: 4, color: 'var(--ink-40)', background: 'transparent', border: 'none', cursor: 'pointer' }}><Icons.Trash size={14} /></button>
               </div>
               <div style={{ marginTop: 14, paddingTop: 14, borderTop: '1px solid var(--line)', display: 'flex', flexDirection: 'column', gap: 8 }}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: 12.5 }}>
-                  <span style={{ color: 'var(--ink-60)' }}>🎂 Doğum günü</span>
-                  <span style={{ fontWeight: 500 }}>{hasBday ? thisYearBday.toLocaleDateString('tr-TR', { day: 'numeric', month: 'short' }) : '—'}</span>
+                  <span style={{ color: 'var(--ink-60)' }}>{t('dash.emp.birthday')}</span>
+                  <span style={{ fontWeight: 500 }}>{hasBday ? thisYearBday.toLocaleDateString(locale, { day: 'numeric', month: 'short' }) : '—'}</span>
                 </div>
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: 12.5 }}>
-                  <span style={{ color: 'var(--ink-60)' }}>İş başlangıcı</span>
+                  <span style={{ color: 'var(--ink-60)' }}>{t('dash.emp.workStart')}</span>
                   <span style={{ fontWeight: 500 }}>{fmtDate(e.startDate)}</span>
                 </div>
               </div>
               {upcoming && (
                 <div style={{ marginTop: 14, padding: 10, background: 'var(--accent-soft)', borderRadius: 6, fontSize: 12, color: 'var(--accent-deep)' }}>
-                  🌸 <strong>{days} gün</strong> sonra doğum günü — şimdi sipariş ver
+                  🌸 {bdayBefore}<strong>{days === 1 ? t('dash.emp.daysOne', { n: 1 }) : t('dash.emp.daysMany', { n: days })}</strong>{bdayAfter}
                 </div>
               )}
             </PortalCard>
@@ -689,6 +705,7 @@ export function PortalEmployees({ state }: { state: PortalState }) {
 
 // ============ Billing ============
 export function PortalBilling({ state }: { state: PortalState }) {
+  const { t, tMaybe, fmtTL, fmtDate, monthName } = useT();
   const orders = state.orders || [];
   const budget = 50000;
   const now = new Date();
@@ -697,8 +714,8 @@ export function PortalBilling({ state }: { state: PortalState }) {
   const used = orders.filter(o => (o.date || '').startsWith(curMonthKey)).reduce((s, o) => s + o.amount, 0);
   const pct = budget > 0 ? Math.min(100, (used / budget) * 100) : 0;
 
-  const monthNames = ['Oca','Şub','Mar','Nis','May','Haz','Tem','Ağu','Eyl','Eki','Kas','Ara'];
-  const monthly = monthNames.map((name, i) => {
+  const monthly = Array.from({ length: 12 }, (_, i) => {
+    const name = monthName(i, 'short');
     const key = `${year}-${String(i + 1).padStart(2, '0')}`;
     const val = orders.filter(o => (o.date || '').startsWith(key)).reduce((s, o) => s + o.amount, 0);
     return { name, val, current: i === now.getMonth() };
@@ -715,7 +732,7 @@ export function PortalBilling({ state }: { state: PortalState }) {
     <div style={{ display: 'flex', flexDirection: 'column', gap: 24 }}>
       <div style={{ display: 'grid', gridTemplateColumns: '1fr', gap: 16 }}>
         <PortalCard padding={28}>
-          <div className="overline" style={{ color: 'var(--ink-60)' }}>Bu Ay Bütçe Kullanımı</div>
+          <div className="overline" style={{ color: 'var(--ink-60)' }}>{t('dash.bill.budgetUsage')}</div>
           <div style={{ display: 'flex', alignItems: 'baseline', gap: 14, marginTop: 14 }}>
             <div className="serif" style={{ fontSize: 44, fontWeight: 500, lineHeight: 1 }}>{fmtTL(used)}</div>
             <div style={{ fontSize: 16, color: 'var(--ink-60)' }}>/ {fmtTL(budget)}</div>
@@ -724,7 +741,7 @@ export function PortalBilling({ state }: { state: PortalState }) {
             <div style={{ height: '100%', width: pct + '%', background: pct > 80 ? '#a85050' : 'var(--accent)', transition: 'width 0.4s' }} />
           </div>
           <div style={{ marginTop: 12, fontSize: 13, color: 'var(--ink-60)' }}>
-            %{Math.round(pct)} kullanıldı · {fmtTL(Math.max(0, budget - used))} kaldı
+            {t('dash.bill.usedLeft', { pct: Math.round(pct), left: fmtTL(Math.max(0, budget - used)) })}
           </div>
         </PortalCard>
       </div>
@@ -732,8 +749,8 @@ export function PortalBilling({ state }: { state: PortalState }) {
       <PortalCard padding={28}>
         <div style={{ display: 'flex', alignItems: 'flex-end', justifyContent: 'space-between', marginBottom: 24 }}>
           <div>
-            <h3 className="serif" style={{ fontSize: 20, fontWeight: 500 }}>Aylık Harcama — {year}</h3>
-            <p style={{ fontSize: 13, color: 'var(--ink-60)', marginTop: 2 }}>Toplam {fmtTL(yearTotal)} · Ortalama {fmtTL(Math.round(yearTotal / 12))} / ay</p>
+            <h3 className="serif" style={{ fontSize: 20, fontWeight: 500 }}>{t('dash.bill.monthlyTitle', { year })}</h3>
+            <p style={{ fontSize: 13, color: 'var(--ink-60)', marginTop: 2 }}>{t('dash.bill.monthlySub', { total: fmtTL(yearTotal), avg: fmtTL(Math.round(yearTotal / 12)) })}</p>
           </div>
         </div>
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(12, 1fr)', gap: 8, alignItems: 'flex-end', height: 200 }}>
@@ -747,7 +764,7 @@ export function PortalBilling({ state }: { state: PortalState }) {
               }}>
                 {m.current && (
                   <span style={{ position: 'absolute', top: -22, left: '50%', transform: 'translateX(-50%)', fontSize: 10, color: 'var(--accent)', whiteSpace: 'nowrap', fontWeight: 500 }}>
-                    Şu an
+                    {t('dash.bill.now')}
                   </span>
                 )}
               </div>
@@ -759,17 +776,17 @@ export function PortalBilling({ state }: { state: PortalState }) {
 
       <PortalCard padding={0}>
         <div style={{ padding: '20px 24px', borderBottom: '1px solid var(--line)' }}>
-          <h3 className="serif" style={{ fontSize: 20, fontWeight: 500 }}>{year} Siparişleri</h3>
+          <h3 className="serif" style={{ fontSize: 20, fontWeight: 500 }}>{t('dash.bill.yearOrders', { year })}</h3>
         </div>
         {yearOrders.length === 0 ? (
-          <div style={{ padding: 60, textAlign: 'center', color: 'var(--ink-60)' }}>Bu yıl için sipariş yok.</div>
+          <div style={{ padding: 60, textAlign: 'center', color: 'var(--ink-60)' }}>{t('dash.bill.empty')}</div>
         ) : (
           <>
             <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 130px 130px', padding: '14px 24px', borderBottom: '1px solid var(--line)', fontSize: 11, letterSpacing: '0.18em', textTransform: 'uppercase', color: 'var(--ink-60)', fontWeight: 500, gap: 16 }}>
-              <div>Tip & Alıcı</div>
-              <div>Tarih</div>
-              <div style={{ textAlign: 'right' }}>Tutar</div>
-              <div>Durum</div>
+              <div>{t('dash.bill.colTypeRecipient')}</div>
+              <div>{t('dash.bill.colDate')}</div>
+              <div style={{ textAlign: 'right' }}>{t('dash.bill.colAmount')}</div>
+              <div>{t('dash.bill.colStatus')}</div>
             </div>
             {yearOrders.map((o, i) => (
               <div key={o.id} style={{
@@ -778,7 +795,7 @@ export function PortalBilling({ state }: { state: PortalState }) {
                 borderBottom: i < yearOrders.length - 1 ? '1px solid var(--line)' : 'none',
               }}>
                 <div>
-                  <div style={{ fontSize: 13.5, fontWeight: 500 }}>{o.type}</div>
+                  <div style={{ fontSize: 13.5, fontWeight: 500 }}>{orderLabel(tMaybe, o.templateKey, o.type)}</div>
                   <div style={{ fontSize: 12, color: 'var(--ink-60)', marginTop: 2 }}>{o.recipient}</div>
                 </div>
                 <div style={{ fontSize: 13, color: 'var(--ink-60)' }}>{fmtDate(o.date)}</div>
@@ -797,11 +814,15 @@ export function PortalBilling({ state }: { state: PortalState }) {
 const CAT_COLORS = ['#3e5c4a', '#5c5e3f', '#7b5e19', '#a8b89e', '#c89e58', '#8a6d3b', '#6a8a7a'];
 
 export function PortalReports({ state }: { state: PortalState }) {
+  const { t, tMaybe, fmtTL } = useT();
   const orders = state.orders || [];
 
   // Kategori dağılımı — sipariş tipine göre toplam harcama
   const catMap = new Map<string, number>();
-  orders.forEach(o => catMap.set(o.type, (catMap.get(o.type) || 0) + o.amount));
+  orders.forEach(o => {
+    const label = orderLabel(tMaybe, o.templateKey, o.type);
+    catMap.set(label, (catMap.get(label) || 0) + o.amount);
+  });
   const cats = Array.from(catMap.entries())
     .map(([name, val], i) => ({ name, val, color: CAT_COLORS[i % CAT_COLORS.length] }))
     .sort((a, b) => b.val - a.val);
@@ -820,7 +841,10 @@ export function PortalReports({ state }: { state: PortalState }) {
 
   // En popüler şablonlar
   const tplMap = new Map<string, number>();
-  orders.forEach(o => tplMap.set(o.template, (tplMap.get(o.template) || 0) + 1));
+  orders.forEach(o => {
+    const label = orderLabel(tMaybe, o.templateKey, o.template);
+    tplMap.set(label, (tplMap.get(label) || 0) + 1);
+  });
   const topTemplates = Array.from(tplMap.entries())
     .map(([name, count]) => ({ name, count }))
     .sort((a, b) => b.count - a.count)
@@ -833,20 +857,20 @@ export function PortalReports({ state }: { state: PortalState }) {
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 24 }}>
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 16 }} className="stats-grid">
-        <StatCard label="Toplam Sipariş" value={String(orders.length)} hint="Tüm zamanlar" icon="Package" />
-        <StatCard label="Toplam Harcama" value={fmtTL(totalSpend)} hint="Tüm siparişler" icon="Gift" />
-        <StatCard label="Teslim Edilen" value={String(delivered)} hint={`${orders.length} sipariş içinden`} icon="Clock" />
-        <StatCard label="Aktif Sipariş" value={String(activeCount)} hint="Devam eden" icon="Star" />
+        <StatCard label={t('dash.rep.totalOrders')} value={String(orders.length)} hint={t('dash.rep.allTime')} icon="Package" />
+        <StatCard label={t('dash.rep.totalSpend')} value={fmtTL(totalSpend)} hint={t('dash.rep.allOrders')} icon="Gift" />
+        <StatCard label={t('dash.rep.delivered')} value={String(delivered)} hint={orders.length === 1 ? t('dash.rep.outOfOne', { n: 1 }) : t('dash.rep.outOfMany', { n: orders.length })} icon="Clock" />
+        <StatCard label={t('dash.home.statActive')} value={String(activeCount)} hint={t('dash.rep.inProgress')} icon="Star" />
       </div>
 
       {orders.length === 0 && (
-        <div style={{ padding: 60, textAlign: 'center', color: 'var(--ink-60)' }}>Rapor için yeterli veri yok.</div>
+        <div style={{ padding: 60, textAlign: 'center', color: 'var(--ink-60)' }}>{t('dash.rep.noData')}</div>
       )}
 
       <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 24 }} className="dash-grid">
         <PortalCard padding={28}>
-          <h3 className="serif" style={{ fontSize: 20, fontWeight: 500, marginBottom: 6 }}>Kategori Dağılımı</h3>
-          <p style={{ fontSize: 13, color: 'var(--ink-60)', marginBottom: 22 }}>Bu ayki harcamalar</p>
+          <h3 className="serif" style={{ fontSize: 20, fontWeight: 500, marginBottom: 6 }}>{t('dash.rep.categoryTitle')}</h3>
+          <p style={{ fontSize: 13, color: 'var(--ink-60)', marginBottom: 22 }}>{t('dash.rep.categorySub')}</p>
           <div style={{ display: 'flex', height: 16, borderRadius: 999, overflow: 'hidden', marginBottom: 22 }}>
             {cats.map((c, i) => (
               <div key={i} style={{ width: ((c.val / total) * 100) + '%', background: c.color, transition: 'width 0.4s' }} title={c.name} />
@@ -865,14 +889,14 @@ export function PortalReports({ state }: { state: PortalState }) {
         </PortalCard>
 
         <PortalCard padding={28}>
-          <h3 className="serif" style={{ fontSize: 20, fontWeight: 500, marginBottom: 6 }}>En Sık Alıcılar</h3>
-          <p style={{ fontSize: 13, color: 'var(--ink-60)', marginBottom: 22 }}>Bu yıl en çok çiçek gönderdikleriniz</p>
+          <h3 className="serif" style={{ fontSize: 20, fontWeight: 500, marginBottom: 6 }}>{t('dash.rep.topRecipients')}</h3>
+          <p style={{ fontSize: 13, color: 'var(--ink-60)', marginBottom: 22 }}>{t('dash.rep.topRecipientsSub')}</p>
           <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
             {topRecipients.map((r, i) => (
               <div key={i} style={{ display: 'grid', gridTemplateColumns: '30px 1fr 80px 100px', gap: 14, alignItems: 'center' }}>
                 <div className="serif" style={{ fontSize: 22, color: 'var(--accent)', opacity: 0.4 }}>{String(i + 1).padStart(2, '0')}</div>
                 <div style={{ fontSize: 13.5 }}>{r.name}</div>
-                <div style={{ fontSize: 12, color: 'var(--ink-60)' }}>{r.count} kez</div>
+                <div style={{ fontSize: 12, color: 'var(--ink-60)' }}>{r.count === 1 ? t('dash.rep.timesOne', { n: 1 }) : t('dash.rep.timesMany', { n: r.count })}</div>
                 <div style={{ textAlign: 'right', fontSize: 13, fontWeight: 500 }}>{fmtTL(r.sum)}</div>
               </div>
             ))}
@@ -882,18 +906,18 @@ export function PortalReports({ state }: { state: PortalState }) {
 
       <div style={{ display: 'grid', gridTemplateColumns: '2fr 1fr', gap: 24 }} className="dash-grid">
         <PortalCard padding={28}>
-          <h3 className="serif" style={{ fontSize: 20, fontWeight: 500, marginBottom: 22 }}>En Popüler Şablonlar</h3>
+          <h3 className="serif" style={{ fontSize: 20, fontWeight: 500, marginBottom: 22 }}>{t('dash.rep.topTemplates')}</h3>
           <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-            {topTemplates.map((t, i) => {
+            {topTemplates.map((tpl, i) => {
               const m = Math.max(...topTemplates.map(x => x.count));
               return (
                 <div key={i}>
                   <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 13, marginBottom: 4 }}>
-                    <span>{t.name}</span>
-                    <span style={{ color: 'var(--ink-60)' }}>{t.count} sipariş</span>
+                    <span>{tpl.name}</span>
+                    <span style={{ color: 'var(--ink-60)' }}>{tpl.count === 1 ? t('dash.count.ordersOne', { n: 1 }) : t('dash.count.ordersMany', { n: tpl.count })}</span>
                   </div>
                   <div style={{ height: 8, background: 'var(--paper-warm)', borderRadius: 999, overflow: 'hidden' }}>
-                    <div style={{ height: '100%', width: ((t.count / m) * 100) + '%', background: 'var(--accent)' }} />
+                    <div style={{ height: '100%', width: ((tpl.count / m) * 100) + '%', background: 'var(--accent)' }} />
                   </div>
                 </div>
               );
@@ -902,12 +926,12 @@ export function PortalReports({ state }: { state: PortalState }) {
         </PortalCard>
 
         <PortalCard padding={28} style={{ background: 'var(--accent-deep)', color: '#fff' }}>
-          <h3 className="serif" style={{ fontSize: 20, fontWeight: 500 }}>Yıllık Etki Raporu</h3>
+          <h3 className="serif" style={{ fontSize: 20, fontWeight: 500 }}>{t('dash.rep.impactTitle')}</h3>
           <p style={{ fontSize: 13, opacity: 0.85, marginTop: 8, lineHeight: 1.6 }}>
-            Kurumunuzun bu yıl ki çiçek hediyeleme aktivitesinin PDF özetini indirin — yönetim raporlarınıza eklemek için ideal.
+            {t('dash.rep.impactBody')}
           </p>
           <PortalButton variant="primary" size="md" icon={<Icons.ArrowDown size={14} />} style={{ marginTop: 20, background: '#fff', color: 'var(--accent-deep)', border: 'none' }}>
-            PDF İndir
+            {t('dash.rep.downloadPdf')}
           </PortalButton>
         </PortalCard>
       </div>

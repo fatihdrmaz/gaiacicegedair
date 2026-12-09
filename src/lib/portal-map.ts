@@ -92,6 +92,8 @@ export function mapOrder(row: CorporateOrderRow): PortalOrder {
     template: TEMPLATE_LABELS[tpl] || tpl,
     notes: row.note || row.concept || "",
     palette: row.palette ? PALETTE_LABELS[row.palette] || row.palette : "",
+    paletteId: row.palette || "",
+    templateKey: TEMPLATE_LABELS[tpl] ? tpl : "",
     concept: row.concept || "",
     note: row.note || "",
     phone: row.recipient_phone || "",

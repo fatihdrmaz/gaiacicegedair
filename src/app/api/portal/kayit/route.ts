@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { errorTranslator, requestLang } from "@/lib/i18n/server";
 import { z } from "zod";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { sendMail, GAIA_NOTIFY_EMAIL } from "@/lib/resend";
@@ -21,17 +22,18 @@ const schema = z.object({
 });
 
 export async function POST(req: Request) {
+  const L = await errorTranslator();
   let body: unknown;
   try {
     body = await req.json();
   } catch {
-    return NextResponse.json({ error: "Geçersiz istek" }, { status: 400 });
+    return NextResponse.json({ error: L("Geçersiz istek") }, { status: 400 });
   }
 
   const parsed = schema.safeParse(body);
   if (!parsed.success) {
     return NextResponse.json(
-      { error: parsed.error.issues[0]?.message || "Form hatalı" },
+      { error: L(parsed.error.issues[0]?.message || "Form hatalı") },
       { status: 422 },
     );
   }
@@ -44,14 +46,14 @@ export async function POST(req: Request) {
     email: d.email,
     password: d.password,
     email_confirm: true,
-    user_metadata: { full_name: d.contact, phone: d.phone },
+    user_metadata: { full_name: d.contact, phone: d.phone, lang: await requestLang() },
   });
 
   if (authErr || !created.user) {
     const msg = /already|registered|exists/i.test(authErr?.message || "")
       ? "Bu e-posta ile zaten bir hesap var."
       : "Hesap oluşturulamadı.";
-    return NextResponse.json({ error: msg }, { status: 409 });
+    return NextResponse.json({ error: L(msg) }, { status: 409 });
   }
 
   const userId = created.user.id;
@@ -78,7 +80,7 @@ export async function POST(req: Request) {
     await admin.auth.admin.deleteUser(userId);
     console.error("[portal/kayit] firma kaydı hatası:", companyErr);
     return NextResponse.json(
-      { error: "Firma kaydı oluşturulamadı." },
+      { error: L("Firma kaydı oluşturulamadı.") },
       { status: 500 },
     );
   }

@@ -7,28 +7,48 @@ import Link from 'next/link';
 import { Icons } from '@/components/shared/icons';
 import {
   PortalCard, PortalButton, PortalInput, PortalTextarea, PortalSelect, StatusBadge,
-  fmtTL, fmtDate,
 } from '@/components/portal/ui';
-import { type PortalState, UNPAID_ORDER_STATUSES } from '@/lib/portal-data';
+import { type PortalState, type PortalOrder, UNPAID_ORDER_STATUSES } from '@/lib/portal-data';
 import { PHOTOS } from '@/components/site/images';
+import { useT } from '@/components/portal/i18n';
+
+// Çeviri metnindeki {ad} yer tutucularını React düğümleriyle değiştirir (bağlantı, kalın metin vb.).
+function fillNodes(s: string, nodes: Record<string, React.ReactNode>) {
+  return s.split(/(\{\w+\})/).map((part, i) => {
+    const m = /^\{(\w+)\}$/.exec(part);
+    return <React.Fragment key={i}>{m && m[1] in nodes ? nodes[m[1]] : part}</React.Fragment>;
+  });
+}
+
+// Şablon / palet etiketleri: ham değer varsa arayüz dilinde, yoksa kayıtlı etiket.
+function useOrderLabels() {
+  const { tMaybe } = useT();
+  return {
+    templateLabel: (o: PortalOrder, fallback: string) => (o.templateKey ? tMaybe(`template.${o.templateKey}`, fallback) : fallback),
+    paletteLabel: (o: PortalOrder) => (o.paletteId ? tMaybe(`palette.${o.paletteId}`, o.palette || '') : o.palette || ''),
+  };
+}
 
 export function PortalOrders({ state }: { state: PortalState }) {
   const router = useRouter();
+  const { t, fmtTL, fmtDate } = useT();
+  const { templateLabel } = useOrderLabels();
   const [filter, setFilter] = useState('all');
   const [q, setQ] = useState('');
   const orders = state.orders || [];
+  const ql = q.toLowerCase();
   const filtered = orders.filter(o =>
     (filter === 'all' || o.status === filter) &&
-    (q === '' || o.id.toLowerCase().includes(q.toLowerCase()) || o.type.toLowerCase().includes(q.toLowerCase()) || o.recipient.toLowerCase().includes(q.toLowerCase()))
+    (q === '' || o.id.toLowerCase().includes(ql) || o.type.toLowerCase().includes(ql) || templateLabel(o, o.type).toLowerCase().includes(ql) || o.recipient.toLowerCase().includes(ql))
   );
 
   const tabs = [
-    { id: 'all',        label: 'Tümü',       n: orders.length },
-    { id: 'pending',    label: 'İncelemede', n: orders.filter(o => o.status === 'pending').length },
-    { id: 'approved',   label: 'Onaylandı',  n: orders.filter(o => o.status === 'approved').length },
-    { id: 'production', label: 'Atölyede',   n: orders.filter(o => o.status === 'production').length },
-    { id: 'shipping',   label: 'Yolda',      n: orders.filter(o => o.status === 'shipping').length },
-    { id: 'delivered',  label: 'Teslim',     n: orders.filter(o => o.status === 'delivered').length },
+    { id: 'all',        label: t('common.all'),         n: orders.length },
+    { id: 'pending',    label: t('status.pending'),     n: orders.filter(o => o.status === 'pending').length },
+    { id: 'approved',   label: t('status.approved'),    n: orders.filter(o => o.status === 'approved').length },
+    { id: 'production', label: t('status.production'),  n: orders.filter(o => o.status === 'production').length },
+    { id: 'shipping',   label: t('status.shipping'),    n: orders.filter(o => o.status === 'shipping').length },
+    { id: 'delivered',  label: t('orders.tab.delivered'), n: orders.filter(o => o.status === 'delivered').length },
   ];
 
   const unpaid = state.unpaidOrders || [];
@@ -38,16 +58,16 @@ export function PortalOrders({ state }: { state: PortalState }) {
       {unpaid.length > 0 && (
         <PortalCard padding={18} style={{ background: '#FFF4E5', border: 'none' }}>
           <div style={{ fontSize: 13.5, fontWeight: 500, color: '#995200', marginBottom: 10 }}>
-            Ödemesi tamamlanmamış {unpaid.length} sipariş — ödeme alınana kadar GAIA ekibine iletilmez.
+            {t(unpaid.length === 1 ? 'orders.unpaid.notice.one' : 'orders.unpaid.notice.other', { n: unpaid.length })}
           </div>
           <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
             {unpaid.map(u => (
               <Link key={u.id} href={'/portal/siparisler/' + u.id} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12, padding: '10px 14px', background: 'rgba(255,255,255,0.7)', borderRadius: 6, color: 'var(--ink)', textDecoration: 'none', fontSize: 13.5 }}>
-                <span>{u.type} · {u.recipient} · {fmtDate(u.date)}</span>
+                <span>{templateLabel(u, u.type)} · {u.recipient} · {fmtDate(u.date)}</span>
                 <span style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
                   <strong>{fmtTL(u.amount)}</strong>
                   <StatusBadge status={u.status} size="sm" />
-                  <span style={{ color: 'var(--accent)', fontWeight: 500 }}>Öde →</span>
+                  <span style={{ color: 'var(--accent)', fontWeight: 500 }}>{t('orders.unpaid.pay')}</span>
                 </span>
               </Link>
             ))}
@@ -57,26 +77,26 @@ export function PortalOrders({ state }: { state: PortalState }) {
 
       <div style={{ display: 'flex', alignItems: 'center', gap: 14, flexWrap: 'wrap' }}>
         <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap' }}>
-          {tabs.map(t => (
-            <button key={t.id} onClick={() => setFilter(t.id)} style={{
+          {tabs.map(tab => (
+            <button key={tab.id} onClick={() => setFilter(tab.id)} style={{
               padding: '8px 14px', fontSize: 13, fontWeight: 500,
-              background: filter === t.id ? 'var(--accent)' : 'transparent',
-              color: filter === t.id ? '#fff' : 'var(--ink-60)',
-              border: '1px solid ' + (filter === t.id ? 'var(--accent)' : 'var(--line)'),
+              background: filter === tab.id ? 'var(--accent)' : 'transparent',
+              color: filter === tab.id ? '#fff' : 'var(--ink-60)',
+              border: '1px solid ' + (filter === tab.id ? 'var(--accent)' : 'var(--line)'),
               borderRadius: 999, cursor: 'pointer', display: 'flex', alignItems: 'center', gap: 8,
             }}>
-              {t.label}
+              {tab.label}
               <span style={{
                 fontSize: 11, padding: '1px 7px', borderRadius: 999,
-                background: filter === t.id ? 'rgba(255,255,255,0.2)' : 'var(--line)',
-                color: filter === t.id ? '#fff' : 'var(--ink-60)',
-              }}>{t.n}</span>
+                background: filter === tab.id ? 'rgba(255,255,255,0.2)' : 'var(--line)',
+                color: filter === tab.id ? '#fff' : 'var(--ink-60)',
+              }}>{tab.n}</span>
             </button>
           ))}
         </div>
         <div style={{ flex: 1 }} />
         <div style={{ position: 'relative' }}>
-          <input value={q} onChange={e => setQ(e.target.value)} placeholder="Sipariş ara…"
+          <input value={q} onChange={e => setQ(e.target.value)} placeholder={t('orders.search.placeholder')}
             style={{ padding: '9px 14px 9px 36px', fontSize: 13, border: '1px solid var(--line)', borderRadius: 6, width: 220, background: 'var(--paper)', outline: 'none' }} />
           <span style={{ position: 'absolute', left: 12, top: '50%', transform: 'translateY(-50%)', color: 'var(--ink-40)' }}>
             <Icons.Search size={13} />
@@ -86,15 +106,15 @@ export function PortalOrders({ state }: { state: PortalState }) {
 
       <PortalCard padding={0}>
         <div style={{ display: 'grid', gridTemplateColumns: '120px 1fr 1fr 100px 130px 40px', padding: '14px 24px', borderBottom: '1px solid var(--line)', fontSize: 11, letterSpacing: '0.18em', textTransform: 'uppercase', color: 'var(--ink-60)', fontWeight: 500, gap: 16 }}>
-          <div>Sipariş</div>
-          <div>Tip & Alıcı</div>
-          <div>Tarih · Şablon</div>
-          <div style={{ textAlign: 'right' }}>Tutar</div>
-          <div>Durum</div>
+          <div>{t('orders.list.col.order')}</div>
+          <div>{t('orders.list.col.typeRecipient')}</div>
+          <div>{t('orders.list.col.dateTemplate')}</div>
+          <div style={{ textAlign: 'right' }}>{t('orders.list.col.amount')}</div>
+          <div>{t('orders.list.col.status')}</div>
           <div />
         </div>
         {filtered.length === 0 ? (
-          <div style={{ padding: 80, textAlign: 'center', color: 'var(--ink-60)' }}>Sonuç bulunamadı.</div>
+          <div style={{ padding: 80, textAlign: 'center', color: 'var(--ink-60)' }}>{t('orders.list.empty')}</div>
         ) : filtered.map((o, i) => (
           <div key={o.id} onClick={() => router.push('/portal/siparisler/' + o.id)}
             style={{
@@ -107,12 +127,12 @@ export function PortalOrders({ state }: { state: PortalState }) {
           >
             <div style={{ fontFamily: 'monospace', fontSize: 12, color: 'var(--ink-60)' }}>{o.id}</div>
             <div>
-              <div style={{ fontSize: 14, fontWeight: 500 }}>{o.type}</div>
+              <div style={{ fontSize: 14, fontWeight: 500 }}>{templateLabel(o, o.type)}</div>
               <div style={{ fontSize: 12, color: 'var(--ink-60)', marginTop: 2 }}>{o.recipient}</div>
             </div>
             <div>
               <div style={{ fontSize: 13.5 }}>{fmtDate(o.date)}</div>
-              <div style={{ fontSize: 12, color: 'var(--ink-60)', marginTop: 2 }}>{o.template}</div>
+              <div style={{ fontSize: 12, color: 'var(--ink-60)', marginTop: 2 }}>{templateLabel(o, o.template)}</div>
             </div>
             <div style={{ textAlign: 'right', fontSize: 14, fontWeight: 500 }}>{fmtTL(o.amount)}</div>
             <div><StatusBadge status={o.status} size="sm" /></div>
@@ -127,6 +147,7 @@ export function PortalOrders({ state }: { state: PortalState }) {
 // ============ New Order Wizard ============
 export function PortalOrderNew({ state }: { state: PortalState }) {
   const router = useRouter();
+  const { t, fmtTL, fmtDate } = useT();
   const [step, setStep] = useState(0);
   const [data, setData] = useState<any>({
     productId: '',
@@ -154,7 +175,7 @@ export function PortalOrderNew({ state }: { state: PortalState }) {
 
   const submitOrder = async () => {
     if (!agreed) {
-      setError('Devam etmek için Mesafeli Satış Sözleşmesi\'ni kabul etmeniz gerekir.');
+      setError(t('orders.wizard.error.agreement'));
       return;
     }
     setSubmitting(true);
@@ -181,8 +202,8 @@ export function PortalOrderNew({ state }: { state: PortalState }) {
       const json = await res.json();
       if (!res.ok) {
         setError(json.id
-          ? `${json.error || 'Ödeme başlatılamadı.'} Siparişiniz kaydedildi; Siparişler sayfasından ödemeyi tekrar deneyebilirsiniz.`
-          : (json.error || 'Sipariş oluşturulamadı.'));
+          ? t('orders.wizard.error.orderSaved', { error: json.error || t('orders.wizard.error.paymentStart') })
+          : (json.error || t('orders.wizard.error.create')));
         return;
       }
       if (json.paymentPageUrl) {
@@ -192,18 +213,18 @@ export function PortalOrderNew({ state }: { state: PortalState }) {
       setNewId(json.id || '');
       setDone(true);
     } catch {
-      setError('Bağlantı hatası. Lütfen tekrar deneyin.');
+      setError(t('common.connectionError'));
     } finally {
       setSubmitting(false);
     }
   };
 
   const palettes = [
-    { id: 'cream',  label: 'Krem & Beyaz',    colors: ['#f5e8d8', '#fff', '#e0d6c0'] },
-    { id: 'pastel', label: 'Pastel Pembe',    colors: ['#f8d3da', '#fce0e8', '#e8a4b0'] },
-    { id: 'sage',   label: 'Yeşil & Beyaz',   colors: ['#a8b89e', '#fff', '#5c6e54'] },
-    { id: 'autumn', label: 'Toprak & Bordo',  colors: ['#b87333', '#7a2828', '#d9a878'] },
-    { id: 'brand',  label: 'Marka Renklerim', colors: ['#1a4d8c', '#fff', '#e30d27'] },
+    { id: 'cream',  label: t('palette.cream'),               colors: ['#f5e8d8', '#fff', '#e0d6c0'] },
+    { id: 'pastel', label: t('palette.pastel'),              colors: ['#f8d3da', '#fce0e8', '#e8a4b0'] },
+    { id: 'sage',   label: t('palette.sage'),                colors: ['#a8b89e', '#fff', '#5c6e54'] },
+    { id: 'autumn', label: t('palette.autumn'),              colors: ['#b87333', '#7a2828', '#d9a878'] },
+    { id: 'brand',  label: t('orders.wizard.palette.brand'), colors: ['#1a4d8c', '#fff', '#e30d27'] },
   ];
 
   if (done) {
@@ -212,20 +233,20 @@ export function PortalOrderNew({ state }: { state: PortalState }) {
         <div style={{ width: 84, height: 84, borderRadius: '50%', background: 'var(--accent)', color: '#fff', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
           <Icons.Check size={42} />
         </div>
-        <h2 className="serif" style={{ fontSize: 36, fontWeight: 500 }}>Talebiniz oluşturuldu.</h2>
+        <h2 className="serif" style={{ fontSize: 36, fontWeight: 500 }}>{t('orders.wizard.done.title')}</h2>
         <p style={{ color: 'var(--ink-60)', fontSize: 16, maxWidth: 520, lineHeight: 1.6 }}>
-          Talebiniz GAIA ekibimize iletildi. Onaylandığında size e-posta ve panelinizden bildirim göndereceğiz.
+          {t('orders.wizard.done.body')}
         </p>
         <div style={{ display: 'flex', gap: 12 }}>
-          {newId && <PortalButton variant="primary" onClick={() => router.push('/portal/siparisler/' + newId)}>Siparişi Görüntüle</PortalButton>}
-          <PortalButton variant="ghost" onClick={() => router.push('/portal/dashboard')}>Panele Dön</PortalButton>
+          {newId && <PortalButton variant="primary" onClick={() => router.push('/portal/siparisler/' + newId)}>{t('orders.wizard.done.viewOrder')}</PortalButton>}
+          <PortalButton variant="ghost" onClick={() => router.push('/portal/dashboard')}>{t('orders.wizard.backToDashboard')}</PortalButton>
         </div>
       </div>
     );
   }
 
   if (products === null) {
-    return <div style={{ padding: 60, textAlign: 'center', color: 'var(--ink-60)' }}>Yükleniyor…</div>;
+    return <div style={{ padding: 60, textAlign: 'center', color: 'var(--ink-60)' }}>{t('common.loading')}</div>;
   }
   if (products.length === 0) {
     return (
@@ -233,17 +254,25 @@ export function PortalOrderNew({ state }: { state: PortalState }) {
         <div style={{ width: 72, height: 72, borderRadius: '50%', background: 'var(--accent-soft)', color: 'var(--accent)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
           <Icons.Bouquet size={32} />
         </div>
-        <h2 className="serif" style={{ fontSize: 28, fontWeight: 500 }}>Henüz size tanımlı ürün yok</h2>
+        <h2 className="serif" style={{ fontSize: 28, fontWeight: 500 }}>{t('orders.wizard.noProducts.title')}</h2>
         <p style={{ color: 'var(--ink-60)', fontSize: 15, lineHeight: 1.6 }}>
-          Sipariş oluşturabilmek için firmanıza özel ürün ve fiyatların tanımlanması gerekir.
-          Lütfen <strong>müşteri temsilciniz ile görüşün</strong>.
+          {t('orders.wizard.noProducts.body')}{' '}
+          {fillNodes(t('orders.wizard.noProducts.contact'), { rep: <strong>{t('orders.wizard.noProducts.contactRep')}</strong> })}
         </p>
-        <PortalButton variant="ghost" onClick={() => router.push('/portal/dashboard')}>Panele Dön</PortalButton>
+        <PortalButton variant="ghost" onClick={() => router.push('/portal/dashboard')}>{t('orders.wizard.backToDashboard')}</PortalButton>
       </div>
     );
   }
 
-  const steps = ['Ürün', 'Alıcı', 'Tasarım', 'Onay'];
+  const steps = [t('orders.wizard.step.product'), t('orders.wizard.step.recipient'), t('orders.wizard.step.design'), t('orders.wizard.step.review')];
+  const cities = [
+    { value: 'İstanbul', label: t('orders.wizard.city.istanbul') },
+    { value: 'Ankara',   label: t('orders.wizard.city.ankara') },
+    { value: 'İzmir',    label: t('orders.wizard.city.izmir') },
+    { value: 'Antalya',  label: t('orders.wizard.city.antalya') },
+    { value: 'Bursa',    label: t('orders.wizard.city.bursa') },
+  ];
+  const cityLabel = (c: string) => cities.find(x => x.value === c)?.label || c;
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 24, maxWidth: 980, margin: '0 auto', width: '100%' }}>
@@ -267,8 +296,8 @@ export function PortalOrderNew({ state }: { state: PortalState }) {
       <PortalCard padding={32}>
         {step === 0 && (
           <>
-            <h2 className="serif" style={{ fontSize: 24, fontWeight: 500, marginBottom: 8 }}>Bir ürün seçin</h2>
-            <p style={{ color: 'var(--ink-60)', fontSize: 14, marginBottom: 28 }}>Firmanıza tanımlı ürünler ve size özel fiyatlar aşağıdadır.</p>
+            <h2 className="serif" style={{ fontSize: 24, fontWeight: 500, marginBottom: 8 }}>{t('orders.wizard.product.title')}</h2>
+            <p style={{ color: 'var(--ink-60)', fontSize: 14, marginBottom: 28 }}>{t('orders.wizard.product.subtitle')}</p>
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(220px, 1fr))', gap: 14 }}>
               {products.map(p => {
                 const sel = data.productId === p.id;
@@ -301,35 +330,35 @@ export function PortalOrderNew({ state }: { state: PortalState }) {
 
         {step === 1 && (
           <>
-            <h2 className="serif" style={{ fontSize: 24, fontWeight: 500, marginBottom: 24 }}>Kime ve nereye?</h2>
+            <h2 className="serif" style={{ fontSize: 24, fontWeight: 500, marginBottom: 24 }}>{t('orders.wizard.recipient.title')}</h2>
             <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 18 }} className="form2">
-              <PortalInput label="Alıcı" required placeholder="Kişi veya kurum adı" value={data.recipient} onChange={e => update('recipient', e.target.value)} />
-              <PortalSelect label="Adres Defterinden Seç" value={data.addrId} onChange={e => update('addrId', e.target.value)}
-                options={[{ value: '', label: 'Yeni adres gir...' }, ...state.addresses.map(a => ({ value: a.id, label: `${a.label} — ${a.city}` }))]} />
-              <div style={{ gridColumn: 'span 2' }}><PortalInput label="Adres" required placeholder="Mahalle, sokak, no" value={data.addr} onChange={e => update('addr', e.target.value)} /></div>
-              <PortalSelect label="Şehir" value={data.city} onChange={e => update('city', e.target.value)} options={['İstanbul', 'Ankara', 'İzmir', 'Antalya', 'Bursa']} />
-              <PortalInput label="Teslim Tarihi" type="date" required min={new Date().toISOString().slice(0, 10)} value={data.date} onChange={e => update('date', e.target.value)} />
-              <PortalInput label="Teslim Saati" type="time" value={data.time} onChange={e => update('time', e.target.value)} />
-              <PortalInput label="İletişim Telefonu" placeholder="+90 5xx xxx xx xx" value={data.phone} onChange={e => update('phone', e.target.value)} />
+              <PortalInput label={t('orders.field.recipient')} required placeholder={t('orders.wizard.recipient.placeholder')} value={data.recipient} onChange={e => update('recipient', e.target.value)} />
+              <PortalSelect label={t('orders.wizard.addressBook')} value={data.addrId} onChange={e => update('addrId', e.target.value)}
+                options={[{ value: '', label: t('orders.wizard.addressBook.new') }, ...state.addresses.map(a => ({ value: a.id, label: `${a.label} — ${a.city}` }))]} />
+              <div style={{ gridColumn: 'span 2' }}><PortalInput label={t('orders.field.address')} required placeholder={t('orders.wizard.address.placeholder')} value={data.addr} onChange={e => update('addr', e.target.value)} /></div>
+              <PortalSelect label={t('orders.wizard.city')} value={data.city} onChange={e => update('city', e.target.value)} options={cities} />
+              <PortalInput label={t('orders.wizard.deliveryDate')} type="date" required min={new Date().toISOString().slice(0, 10)} value={data.date} onChange={e => update('date', e.target.value)} />
+              <PortalInput label={t('orders.wizard.deliveryTime')} type="time" value={data.time} onChange={e => update('time', e.target.value)} />
+              <PortalInput label={t('orders.field.contactPhone')} placeholder="+90 5xx xxx xx xx" value={data.phone} onChange={e => update('phone', e.target.value)} />
             </div>
 
             <label style={{ marginTop: 24, display: 'flex', alignItems: 'center', gap: 12, padding: 16, background: 'var(--paper-warm)', borderRadius: 8, cursor: 'pointer' }}>
               <input type="checkbox" checked={data.multiAddr} onChange={e => update('multiAddr', e.target.checked)} />
               <span style={{ flex: 1 }}>
-                <div style={{ fontSize: 13.5, fontWeight: 500 }}>Çoklu adres / Toplu sipariş</div>
-                <div style={{ fontSize: 12, color: 'var(--ink-60)', marginTop: 2 }}>Bayram, yıldönümü gibi günler için 10+ adrese aynı anda gönderin (CSV upload).</div>
+                <div style={{ fontSize: 13.5, fontWeight: 500 }}>{t('orders.wizard.multiAddr.title')}</div>
+                <div style={{ fontSize: 12, color: 'var(--ink-60)', marginTop: 2 }}>{t('orders.wizard.multiAddr.desc')}</div>
               </span>
-              {data.multiAddr && <PortalButton size="sm" variant="ghost" icon={<Icons.Upload size={12} />}>CSV Yükle</PortalButton>}
+              {data.multiAddr && <PortalButton size="sm" variant="ghost" icon={<Icons.Upload size={12} />}>{t('orders.wizard.multiAddr.upload')}</PortalButton>}
             </label>
           </>
         )}
 
         {step === 2 && (
           <>
-            <h2 className="serif" style={{ fontSize: 24, fontWeight: 500, marginBottom: 24 }}>Tasarım & Detay</h2>
+            <h2 className="serif" style={{ fontSize: 24, fontWeight: 500, marginBottom: 24 }}>{t('orders.wizard.design.title')}</h2>
 
             <div style={{ marginBottom: 24 }}>
-              <div style={{ fontSize: 12, fontWeight: 500, marginBottom: 10 }}>Renk Paleti</div>
+              <div style={{ fontSize: 12, fontWeight: 500, marginBottom: 10 }}>{t('orders.field.palette')}</div>
               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(160px, 1fr))', gap: 10 }}>
                 {palettes.map(p => {
                   const sel = data.palette === p.id;
@@ -351,39 +380,39 @@ export function PortalOrderNew({ state }: { state: PortalState }) {
             </div>
 
             <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 18 }} className="form2">
-              <div style={{ gridColumn: 'span 2' }}><PortalTextarea label="Konsept / Özel İstek" placeholder="Hangi çiçekler tercih edersiniz, kaçınılması gerekenler, özel notlar..." value={data.concept} onChange={e => update('concept', e.target.value)} /></div>
-              <div style={{ gridColumn: 'span 2' }}><PortalTextarea label="Kart Notu" placeholder='"İyi ki varsın", "Hayırlı olsun"...' rows={2} value={data.note} onChange={e => update('note', e.target.value)} /></div>
+              <div style={{ gridColumn: 'span 2' }}><PortalTextarea label={t('orders.field.concept')} placeholder={t('orders.wizard.concept.placeholder')} value={data.concept} onChange={e => update('concept', e.target.value)} /></div>
+              <div style={{ gridColumn: 'span 2' }}><PortalTextarea label={t('orders.field.cardNote')} placeholder={t('orders.wizard.cardNote.placeholder')} rows={2} value={data.note} onChange={e => update('note', e.target.value)} /></div>
             </div>
 
             <label style={{ marginTop: 18, display: 'flex', alignItems: 'center', gap: 12, padding: 14, background: 'var(--paper-warm)', borderRadius: 8 }}>
               <input type="checkbox" checked={data.brandedCard} onChange={e => update('brandedCard', e.target.checked)} />
-              <span style={{ fontSize: 13.5 }}>Markalı kart kullan (logo + kurumsal etiket)</span>
+              <span style={{ fontSize: 13.5 }}>{t('orders.wizard.brandedCard')}</span>
             </label>
           </>
         )}
 
         {step === 3 && (
           <>
-            <h2 className="serif" style={{ fontSize: 24, fontWeight: 500, marginBottom: 8 }}>Talebinizi gözden geçirin</h2>
-            <p style={{ color: 'var(--ink-60)', fontSize: 14, marginBottom: 28 }}>Onaylandığında GAIA ekibine iletilecek.</p>
+            <h2 className="serif" style={{ fontSize: 24, fontWeight: 500, marginBottom: 8 }}>{t('orders.wizard.review.title')}</h2>
+            <p style={{ color: 'var(--ink-60)', fontSize: 14, marginBottom: 28 }}>{t('orders.wizard.review.subtitle')}</p>
 
             <div style={{ display: 'grid', gridTemplateColumns: '2fr 1fr', gap: 30 }} className="review-grid">
               <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
-                <ReviewRow label="Ürün" value={data.type || '—'} />
-                <ReviewRow label="Alıcı" value={data.recipient || '—'} />
-                {data.phone && <ReviewRow label="Telefon" value={data.phone} />}
-                <ReviewRow label="Adres" value={`${data.addr || '—'}, ${data.city}`} />
-                <ReviewRow label="Tarih" value={`${fmtDate(data.date)} · ${data.time}`} />
-                <ReviewRow label="Palet" value={palettes.find(p => p.id === data.palette)?.label || '—'} />
-                {data.concept && <ReviewRow label="Konsept" value={data.concept} />}
-                {data.note && <ReviewRow label="Kart Notu" value={`"${data.note}"`} />}
+                <ReviewRow label={t('orders.wizard.review.product')} value={data.type || '—'} />
+                <ReviewRow label={t('orders.field.recipient')} value={data.recipient || '—'} />
+                {data.phone && <ReviewRow label={t('orders.wizard.review.phone')} value={data.phone} />}
+                <ReviewRow label={t('orders.field.address')} value={`${data.addr || '—'}, ${cityLabel(data.city)}`} />
+                <ReviewRow label={t('orders.wizard.review.date')} value={`${fmtDate(data.date)} · ${data.time}`} />
+                <ReviewRow label={t('orders.wizard.review.palette')} value={palettes.find(p => p.id === data.palette)?.label || '—'} />
+                {data.concept && <ReviewRow label={t('orders.wizard.review.concept')} value={data.concept} />}
+                {data.note && <ReviewRow label={t('orders.field.cardNote')} value={`"${data.note}"`} />}
               </div>
 
               <div>
                 <PortalCard padding={20} style={{ background: 'var(--accent)', color: '#fff', height: 'fit-content' }}>
-                  <div className="overline" style={{ color: 'rgba(255,255,255,0.8)' }}>Tutar</div>
+                  <div className="overline" style={{ color: 'rgba(255,255,255,0.8)' }}>{t('orders.field.amount')}</div>
                   <div className="serif" style={{ fontSize: 42, marginTop: 8, lineHeight: 1 }}>{fmtTL(Number(data.amount) || 0)}</div>
-                  <div style={{ fontSize: 12, opacity: 0.8, marginTop: 6 }}>KDV dahil · kredi kartı ile ödenir</div>
+                  <div style={{ fontSize: 12, opacity: 0.8, marginTop: 6 }}>{t('orders.wizard.review.paymentNote')}</div>
                 </PortalCard>
                 <label style={{ marginTop: 16, display: 'flex', gap: 10, fontSize: 12.5, lineHeight: 1.55, color: 'var(--ink-60)', cursor: 'pointer', alignItems: 'flex-start' }}>
                   <input
@@ -393,10 +422,10 @@ export function PortalOrderNew({ state }: { state: PortalState }) {
                     style={{ marginTop: 2, accentColor: 'var(--accent)', flexShrink: 0, cursor: 'pointer' }}
                   />
                   <span>
-                    <a href="/mesafeli-satis-sozlesmesi" target="_blank" rel="noopener noreferrer" style={{ color: 'var(--accent)', textDecoration: 'underline' }}>Mesafeli Satış Sözleşmesi</a>
-                    {' ve '}
-                    <a href="/teslimat-iade" target="_blank" rel="noopener noreferrer" style={{ color: 'var(--accent)', textDecoration: 'underline' }}>Teslimat &amp; İade Koşulları</a>
-                    {'\''}nı okudum, kabul ediyorum.
+                    {fillNodes(t('orders.wizard.agreement.text'), {
+                      agreement: <a href="/mesafeli-satis-sozlesmesi" target="_blank" rel="noopener noreferrer" style={{ color: 'var(--accent)', textDecoration: 'underline' }}>{t('orders.wizard.agreement.salesAgreement')}</a>,
+                      terms: <a href="/teslimat-iade" target="_blank" rel="noopener noreferrer" style={{ color: 'var(--accent)', textDecoration: 'underline' }}>{t('orders.wizard.agreement.deliveryTerms')}</a>,
+                    })}
                   </span>
                 </label>
               </div>
@@ -405,10 +434,10 @@ export function PortalOrderNew({ state }: { state: PortalState }) {
         )}
 
         <div style={{ marginTop: 36, display: 'flex', justifyContent: 'space-between', alignItems: 'center', borderTop: '1px solid var(--line)', paddingTop: 24 }}>
-          {step > 0 ? <PortalButton variant="ghost" onClick={() => setStep(step - 1)} icon={<Icons.ArrowLeft size={14} />}>Geri</PortalButton> : <PortalButton variant="ghost" onClick={() => router.push('/portal/dashboard')}>İptal</PortalButton>}
+          {step > 0 ? <PortalButton variant="ghost" onClick={() => setStep(step - 1)} icon={<Icons.ArrowLeft size={14} />}>{t('common.back')}</PortalButton> : <PortalButton variant="ghost" onClick={() => router.push('/portal/dashboard')}>{t('common.cancel')}</PortalButton>}
           {step < 3
-            ? <PortalButton variant="primary" onClick={() => setStep(step + 1)} iconRight={<Icons.Arrow size={14} />} disabled={step === 0 && !data.productId}>Devam</PortalButton>
-            : <PortalButton variant="primary" size="lg" onClick={submitOrder} iconRight={<Icons.Arrow size={14} />} disabled={submitting || !agreed} style={{ opacity: agreed ? 1 : 0.6 }}>{submitting ? 'İşleniyor…' : 'Ödemeye Geç'}</PortalButton>}
+            ? <PortalButton variant="primary" onClick={() => setStep(step + 1)} iconRight={<Icons.Arrow size={14} />} disabled={step === 0 && !data.productId}>{t('common.continue')}</PortalButton>
+            : <PortalButton variant="primary" size="lg" onClick={submitOrder} iconRight={<Icons.Arrow size={14} />} disabled={submitting || !agreed} style={{ opacity: agreed ? 1 : 0.6 }}>{submitting ? t('orders.wizard.processing') : t('orders.wizard.proceedToPayment')}</PortalButton>}
         </div>
         {error && (
           <div style={{ marginTop: 16, padding: '10px 14px', background: '#fdeaea', color: '#9b2c2c', borderRadius: 6, fontSize: 13 }}>{error}</div>
@@ -440,20 +469,9 @@ type OrderEvent = {
   created_at: string;
 };
 
-const STATUS_LABEL: Record<string, string> = {
-  pending: 'Talep alındı',
-  reviewing: 'İncelemede',
-  approved: 'Onaylandı',
-  workshop: 'Atölyede',
-  production: 'Atölyede',
-  shipping: 'Yolda',
-  delivered: 'Teslim edildi',
-  rejected: 'Reddedildi',
-};
-
-function fmtDateTime(iso: string) {
+function fmtDateTime(iso: string, locale: string) {
   try {
-    return new Date(iso).toLocaleString('tr-TR', {
+    return new Date(iso).toLocaleString(locale, {
       day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit',
     });
   } catch {
@@ -463,6 +481,8 @@ function fmtDateTime(iso: string) {
 
 export function PortalOrderDetail({ orderId, state }: { orderId: string; state: PortalState }) {
   const router = useRouter();
+  const { t, tMaybe, locale, fmtTL, fmtDate, statusLabel } = useT();
+  const { templateLabel, paletteLabel } = useOrderLabels();
   const o = [...(state.orders || []), ...(state.unpaidOrders || [])].find(x => x.id === orderId);
   const [events, setEvents] = useState<OrderEvent[] | null>(null);
   const [payResult, setPayResult] = useState<'basarili' | 'basarisiz' | null>(null);
@@ -488,9 +508,9 @@ export function PortalOrderDetail({ orderId, state }: { orderId: string; state: 
       });
       const json = await res.json().catch(() => ({}));
       if (res.ok && json.paymentPageUrl) { window.location.href = json.paymentPageUrl; return; }
-      setPayError(json.error || 'Ödeme başlatılamadı.');
+      setPayError(json.error || t('orders.wizard.error.paymentStart'));
     } catch {
-      setPayError('Bağlantı hatası. Lütfen tekrar deneyin.');
+      setPayError(t('common.connectionError'));
     }
     setPaying(false);
   };
@@ -504,17 +524,17 @@ export function PortalOrderDetail({ orderId, state }: { orderId: string; state: 
     return () => { active = false; };
   }, [orderId]);
 
-  if (!o) return <div style={{ padding: 60, textAlign: 'center' }}>Sipariş bulunamadı. <PortalButton variant="ghost" onClick={() => router.push('/portal/siparisler')}>← Geri</PortalButton></div>;
+  if (!o) return <div style={{ padding: 60, textAlign: 'center' }}>{t('orders.detail.notFound')} <PortalButton variant="ghost" onClick={() => router.push('/portal/siparisler')}>{t('orders.detail.back')}</PortalButton></div>;
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
       <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-        <Link href="/portal/siparisler" style={{ fontSize: 12, letterSpacing: '0.18em', textTransform: 'uppercase', color: 'var(--ink-60)', cursor: 'pointer', textDecoration: 'none' }}>← Siparişler</Link>
+        <Link href="/portal/siparisler" style={{ fontSize: 12, letterSpacing: '0.18em', textTransform: 'uppercase', color: 'var(--ink-60)', cursor: 'pointer', textDecoration: 'none' }}>{t('orders.detail.backToOrders')}</Link>
       </div>
 
       {payResult === 'basarili' && !UNPAID_ORDER_STATUSES.includes(o.status) && (
         <div style={{ padding: '14px 18px', borderRadius: 6, background: 'var(--accent-soft)', color: 'var(--accent-deep)', fontSize: 14, display: 'flex', alignItems: 'center', gap: 10 }}>
-          <Icons.Check size={16} /> Ödemeniz alındı, siparişiniz üretim planına eklendi. Onay e-postası adresinize gönderildi.
+          <Icons.Check size={16} /> {t('orders.detail.paymentSuccess')}
         </div>
       )}
 
@@ -523,12 +543,12 @@ export function PortalOrderDetail({ orderId, state }: { orderId: string; state: 
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 16, flexWrap: 'wrap' }}>
             <div style={{ fontSize: 14, color: o.status === 'payment_failed' || payResult === 'basarisiz' ? '#8B2424' : '#995200', lineHeight: 1.5 }}>
               {o.status === 'payment_failed' || payResult === 'basarisiz'
-                ? 'Ödeme tamamlanamadı, kartınızdan çekim yapılmadı. Bilgileri kontrol edip tekrar deneyebilirsiniz.'
-                : 'Bu siparişin ödemesi henüz tamamlanmadı. Ödeme alınana kadar sipariş GAIA ekibine iletilmez.'}
+                ? t('orders.detail.paymentFailed')
+                : t('orders.detail.paymentPending')}
               {payError && <div style={{ marginTop: 6, fontWeight: 500 }}>{payError}</div>}
             </div>
             <PortalButton variant="primary" onClick={retryPayment} disabled={paying} iconRight={<Icons.Arrow size={14} />}>
-              {paying ? 'Yönlendiriliyor…' : `Ödemeyi Tamamla · ${fmtTL(o.amount)}`}
+              {paying ? t('orders.detail.redirecting') : t('orders.detail.completePayment', { amount: fmtTL(o.amount) })}
             </PortalButton>
           </div>
         </PortalCard>
@@ -537,7 +557,7 @@ export function PortalOrderDetail({ orderId, state }: { orderId: string; state: 
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: 14 }}>
         <div>
           <div style={{ fontSize: 12, fontFamily: 'monospace', color: 'var(--ink-60)' }}>{o.id}</div>
-          <h2 className="serif" style={{ fontSize: 32, fontWeight: 500, marginTop: 4 }}>{o.type}</h2>
+          <h2 className="serif" style={{ fontSize: 32, fontWeight: 500, marginTop: 4 }}>{templateLabel(o, o.type)}</h2>
           <div style={{ marginTop: 8 }}><StatusBadge status={o.status} /></div>
         </div>
       </div>
@@ -545,18 +565,18 @@ export function PortalOrderDetail({ orderId, state }: { orderId: string; state: 
       <div style={{ display: 'grid', gridTemplateColumns: '2fr 1fr', gap: 24 }} className="dash-grid">
         <div style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
           <PortalCard padding={28}>
-            <h3 className="serif" style={{ fontSize: 20, fontWeight: 500, marginBottom: 22 }}>Sipariş Akışı</h3>
+            <h3 className="serif" style={{ fontSize: 20, fontWeight: 500, marginBottom: 22 }}>{t('orders.detail.timeline')}</h3>
             {events === null ? (
-              <div style={{ fontSize: 13, color: 'var(--ink-60)' }}>Yükleniyor…</div>
+              <div style={{ fontSize: 13, color: 'var(--ink-60)' }}>{t('common.loading')}</div>
             ) : events.length === 0 ? (
-              <div style={{ fontSize: 13, color: 'var(--ink-60)' }}>Henüz hareket kaydı yok.</div>
+              <div style={{ fontSize: 13, color: 'var(--ink-60)' }}>{t('orders.detail.noEvents')}</div>
             ) : (
               <div style={{ position: 'relative', paddingLeft: 28 }}>
                 <div style={{ position: 'absolute', left: 11, top: 8, bottom: 8, width: 2, background: 'var(--line)' }} />
                 {events.map((ev) => {
                   const label = ev.new_status
-                    ? (STATUS_LABEL[ev.new_status] || ev.new_status)
-                    : (ev.event_type === 'photo_added' ? 'Fotoğraf eklendi' : 'Güncelleme');
+                    ? tMaybe(`orders.event.status.${ev.new_status}`, statusLabel(ev.new_status))
+                    : (ev.event_type === 'photo_added' ? t('orders.event.photoAdded') : t('orders.event.update'));
                   return (
                     <div key={ev.id} style={{ position: 'relative', marginBottom: 22 }}>
                       <div style={{
@@ -568,7 +588,7 @@ export function PortalOrderDetail({ orderId, state }: { orderId: string; state: 
                         <Icons.Check size={11} />
                       </div>
                       <div style={{ fontSize: 14, fontWeight: 500 }}>{label}</div>
-                      <div style={{ fontSize: 12, color: 'var(--ink-40)', marginTop: 3 }}>{fmtDateTime(ev.created_at)}</div>
+                      <div style={{ fontSize: 12, color: 'var(--ink-40)', marginTop: 3 }}>{fmtDateTime(ev.created_at, locale)}</div>
                       {ev.note && (
                         <div style={{ fontSize: 12.5, color: 'var(--ink-60)', marginTop: 6, lineHeight: 1.5 }}>{ev.note}</div>
                       )}
@@ -591,17 +611,17 @@ export function PortalOrderDetail({ orderId, state }: { orderId: string; state: 
           )}
 
           <PortalCard padding={24}>
-            <h4 style={{ fontSize: 13, letterSpacing: '0.18em', textTransform: 'uppercase', color: 'var(--ink-60)', marginBottom: 16 }}>Detaylar</h4>
+            <h4 style={{ fontSize: 13, letterSpacing: '0.18em', textTransform: 'uppercase', color: 'var(--ink-60)', marginBottom: 16 }}>{t('orders.detail.details')}</h4>
             <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
-              <DetailLine label="Şablon" value={o.template} />
-              <DetailLine label="Alıcı" value={o.recipient} />
-              {o.phone && <DetailLine label="İletişim Telefonu" value={o.phone} />}
-              <DetailLine label="Adres" value={[o.addr, o.city].filter(Boolean).join(', ') || '—'} />
-              <DetailLine label="Teslim" value={`${fmtDate(o.date)}`} />
-              <DetailLine label="Tutar" value={fmtTL(o.amount)} />
-              {o.palette && <DetailLine label="Renk Paleti" value={o.palette} />}
-              {o.concept && <DetailLine label="Konsept / Özel İstek" value={o.concept} />}
-              {o.note && <DetailLine label="Kart Notu" value={`"${o.note}"`} />}
+              <DetailLine label={t('orders.detail.template')} value={templateLabel(o, o.template)} />
+              <DetailLine label={t('orders.field.recipient')} value={o.recipient} />
+              {o.phone && <DetailLine label={t('orders.field.contactPhone')} value={o.phone} />}
+              <DetailLine label={t('orders.field.address')} value={[o.addr, o.city].filter(Boolean).join(', ') || '—'} />
+              <DetailLine label={t('orders.detail.delivery')} value={`${fmtDate(o.date)}`} />
+              <DetailLine label={t('orders.field.amount')} value={fmtTL(o.amount)} />
+              {o.palette && <DetailLine label={t('orders.field.palette')} value={paletteLabel(o)} />}
+              {o.concept && <DetailLine label={t('orders.field.concept')} value={o.concept} />}
+              {o.note && <DetailLine label={t('orders.field.cardNote')} value={`"${o.note}"`} />}
             </div>
           </PortalCard>
         </div>

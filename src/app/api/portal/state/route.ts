@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { UNPAID_ORDER_STATUSES, type PortalState } from "@/lib/portal-data";
+import { requestLang } from "@/lib/i18n/server";
 import {
   mapOrder,
   orderToEvent,
@@ -41,6 +42,12 @@ export async function GET() {
 
   const role = profile?.role || "company";
   const isAdmin = role === "admin";
+
+  // Firmaya giden e-postalar portalda seçilen dilde gitsin
+  if (!isAdmin) {
+    const lang = await requestLang();
+    if (user.user_metadata?.lang !== lang) await supabase.auth.updateUser({ data: { lang } }).catch(() => {});
+  }
 
   // Admin tüm verileri görür; firma kullanıcısı yalnızca kendi firmasını.
   let companyId: string | null = null;

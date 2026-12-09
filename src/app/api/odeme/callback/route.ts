@@ -6,6 +6,7 @@ import { B2CSiparisOnaylandiEmail } from "@/emails/b2c-siparis-onaylandi";
 import { YeniSiparisEmail } from "@/emails/yeni-siparis";
 import { SiparisDurumuEmail } from "@/emails/siparis-durumu";
 import { UNPAID_ORDER_STATUSES } from "@/lib/portal-data";
+import { userLang } from "@/lib/i18n/server";
 
 export async function POST(req: Request) {
   const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || "https://www.gaiacicegedair.com";
@@ -70,7 +71,7 @@ export async function POST(req: Request) {
       .update({ status: "approved", updated_at: new Date().toISOString() })
       .eq("id", corpId)
       .in("status", UNPAID_ORDER_STATUSES)
-      .select("template, recipient_name, address_text, city, delivery_date, budget, note, companies(name, email, contact_name)");
+      .select("template, recipient_name, address_text, city, delivery_date, budget, note, companies(name, email, contact_name, user_id)");
     const o = paidRows?.[0];
     if (o) {
       const amount = Number(o.budget) || 0;
@@ -81,7 +82,8 @@ export async function POST(req: Request) {
         new_status: "approved",
         note: `Ödeme alındı · ${amount.toLocaleString("tr-TR")} ₺ (iyzico ödeme ${result.paymentId || "—"})`,
       });
-      const company = (o.companies as unknown as { name?: string; email?: string; contact_name?: string } | null) || {};
+      const company = (o.companies as unknown as { name?: string; email?: string; contact_name?: string; user_id?: string } | null) || {};
+      const lang = await userLang(admin, company.user_id);
       try {
         await Promise.all([
           sendMail({
@@ -103,11 +105,12 @@ export async function POST(req: Request) {
           ...(company.email
             ? [sendMail({
                 to: company.email,
-                subject: "Ödemeniz alındı — GAIA Çiçeğe Dair",
+                subject: lang === "en" ? "Your payment has been received — GAIA Çiçeğe Dair" : "Ödemeniz alındı — GAIA Çiçeğe Dair",
                 react: SiparisDurumuEmail({
-                  recipientName: company.contact_name || company.name || "Müşterimiz",
-                  orderType: o.template || "Kurumsal sipariş",
+                  recipientName: company.contact_name || company.name || (lang === "en" ? "Customer" : "Müşterimiz"),
+                  orderType: o.template || (lang === "en" ? "Corporate order" : "Kurumsal sipariş"),
                   status: "paid",
+                  lang,
                 }),
               })]
             : []),

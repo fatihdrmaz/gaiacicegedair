@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { errorTranslator, userLang } from "@/lib/i18n/server";
 import { z } from "zod";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -37,25 +38,26 @@ const patchSchema = z.object({
 });
 
 export async function POST(req: Request) {
+  const L = await errorTranslator();
   const supabase = await createClient();
   const {
     data: { user },
   } = await supabase.auth.getUser();
   if (!user) {
-    return NextResponse.json({ error: "Giriş gerekli" }, { status: 401 });
+    return NextResponse.json({ error: L("Giriş gerekli") }, { status: 401 });
   }
 
   let body: unknown;
   try {
     body = await req.json();
   } catch {
-    return NextResponse.json({ error: "Geçersiz istek" }, { status: 400 });
+    return NextResponse.json({ error: L("Geçersiz istek") }, { status: 400 });
   }
 
   const parsed = createSchema.safeParse(body);
   if (!parsed.success) {
     return NextResponse.json(
-      { error: "Sipariş eksik veya hatalı", issues: parsed.error.issues },
+      { error: L("Sipariş eksik veya hatalı"), issues: parsed.error.issues },
       { status: 422 },
     );
   }
@@ -69,7 +71,7 @@ export async function POST(req: Request) {
 
   if (!company) {
     return NextResponse.json(
-      { error: "Firma kaydı bulunamadı" },
+      { error: L("Firma kaydı bulunamadı") },
       { status: 403 },
     );
   }
@@ -86,7 +88,7 @@ export async function POST(req: Request) {
 
   if (!cp) {
     return NextResponse.json(
-      { error: "Bu ürün firmanıza tanımlı değil." },
+      { error: L("Bu ürün firmanıza tanımlı değil.") },
       { status: 403 },
     );
   }
@@ -121,7 +123,7 @@ export async function POST(req: Request) {
 
   if (error || !order) {
     console.error("[portal/siparis] insert hatası:", error);
-    return NextResponse.json({ error: "Sipariş oluşturulamadı" }, { status: 500 });
+    return NextResponse.json({ error: L("Sipariş oluşturulamadı") }, { status: 500 });
   }
 
   await admin.from("order_events").insert({
@@ -160,11 +162,11 @@ export async function POST(req: Request) {
   }
   try {
     const r = await startCorporateCheckout(req, order, company);
-    if ("error" in r) return NextResponse.json({ error: r.error, id: order.id }, { status: 502 });
+    if ("error" in r) return NextResponse.json({ error: L(r.error), id: order.id }, { status: 502 });
     return NextResponse.json({ ok: true, id: order.id, paymentPageUrl: r.paymentPageUrl });
   } catch (err) {
     console.error("[portal/siparis] iyzico hatası:", err);
-    return NextResponse.json({ error: "Ödeme sağlayıcısına ulaşılamadı", id: order.id }, { status: 502 });
+    return NextResponse.json({ error: L("Ödeme sağlayıcısına ulaşılamadı"), id: order.id }, { status: 502 });
   }
 }
 
@@ -203,7 +205,7 @@ export async function PATCH(req: Request) {
   const admin = createAdminClient();
   const { data: existing } = await admin
     .from("corporate_orders")
-    .select("status, template, recipient_name, companies(name, email)")
+    .select("status, template, recipient_name, companies(name, email, user_id)")
     .eq("id", id)
     .single();
 
@@ -229,18 +231,21 @@ export async function PATCH(req: Request) {
   // Firmaya durum bildirimi gönder (onaylandı / teslim edildi)
   if (status === "approved" || status === "delivered") {
     const company = existing?.companies as
-      | { name?: string; email?: string }
+      | { name?: string; email?: string; user_id?: string }
       | undefined;
     if (company?.email) {
       try {
+        const lang = await userLang(admin, company.user_id);
+        const subjects = {
+          tr: { approved: "Siparişiniz onaylandı — GAIA Çiçeğe Dair", delivered: "Siparişiniz teslim edildi — GAIA Çiçeğe Dair" },
+          en: { approved: "Your order has been approved — GAIA Çiçeğe Dair", delivered: "Your order has been delivered — GAIA Çiçeğe Dair" },
+        };
         await sendMail({
           to: company.email,
-          subject:
-            status === "approved"
-              ? "Siparişiniz onaylandı — GAIA Çiçeğe Dair"
-              : "Siparişiniz teslim edildi — GAIA Çiçeğe Dair",
+          subject: subjects[lang][status],
           react: SiparisDurumuEmail({
-            recipientName: company.name || "Firmamız",
+            lang,
+            recipientName: company.name || (lang === "en" ? "Customer" : "Firmamız"),
             orderType:
               TEMPLATE_LABELS[existing?.template || "custom"] ||
               existing?.template ||

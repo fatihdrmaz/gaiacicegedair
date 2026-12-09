@@ -20,6 +20,7 @@ export type CheckoutInput = {
   total: number;
   callbackUrl: string;
   ip?: string;
+  locale?: "tr" | "en";
   buyer: {
     id: string;
     name: string;
@@ -109,7 +110,7 @@ export function initCheckoutForm(input: CheckoutInput): Promise<CheckoutResult> 
   };
 
   return post<CheckoutResult>("/payment/iyzipos/checkoutform/initialize/auth/ecom", {
-    locale: "tr",
+    locale: input.locale || "tr",
     conversationId: input.orderId,
     price,
     paidPrice: price,

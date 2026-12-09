@@ -8,17 +8,19 @@ import { Icons } from '@/components/shared/icons';
 import { Logo as GaiaLogo } from '@/components/shared/logo';
 import { Avatar, PortalButton } from '@/components/portal/ui';
 import { createClient } from '@/lib/supabase/client';
+import { LangSwitch, useT } from '@/components/portal/i18n';
+import type { MsgKey } from '@/lib/i18n';
 
-type NavItem = { id: string; label: string; icon: string; badge?: number; href: string };
+type NavItem = { id: string; label: string; icon: string; badge?: number; href: string; labelKey?: MsgKey };
 
 const companyNav: NavItem[] = [
-  { id: 'dashboard', label: 'Panel',      icon: 'Bouquet',  href: '/portal/dashboard' },
-  { id: 'calendar',  label: 'Takvim',     icon: 'Calendar', href: '/portal/takvim' },
-  { id: 'orders',    label: 'Siparişler', icon: 'Package',  href: '/portal/siparisler' },
-  { id: 'addresses', label: 'Adresler',   icon: 'MapPin',   href: '/portal/adresler' },
-  { id: 'employees', label: 'Çalışanlar', icon: 'User',     href: '/portal/calisanlar' },
-  { id: 'billing',   label: 'Faturalama', icon: 'Gift',     href: '/portal/faturalama' },
-  { id: 'reports',   label: 'Raporlar',   icon: 'Star',     href: '/portal/raporlar' },
+  { id: 'dashboard', label: 'Panel', labelKey: 'nav.dashboard',      icon: 'Bouquet',  href: '/portal/dashboard' },
+  { id: 'calendar',  label: 'Takvim', labelKey: 'nav.calendar',     icon: 'Calendar', href: '/portal/takvim' },
+  { id: 'orders',    label: 'Siparişler', labelKey: 'nav.orders', icon: 'Package',  href: '/portal/siparisler' },
+  { id: 'addresses', label: 'Adresler', labelKey: 'nav.addresses',   icon: 'MapPin',   href: '/portal/adresler' },
+  { id: 'employees', label: 'Çalışanlar', labelKey: 'nav.employees', icon: 'User',     href: '/portal/calisanlar' },
+  { id: 'billing',   label: 'Faturalama', labelKey: 'nav.billing', icon: 'Gift',     href: '/portal/faturalama' },
+  { id: 'reports',   label: 'Raporlar', labelKey: 'nav.reports',   icon: 'Star',     href: '/portal/raporlar' },
 ];
 
 const adminNav: NavItem[] = [
@@ -38,15 +40,10 @@ const adminNav: NavItem[] = [
   { id: 'admin-blog',     label: 'Blog',         icon: 'Star',     href: '/admin/blog' },
 ]
 
+const companyTitleKeys: Record<string, MsgKey> = {
+};
+
 const titleMap: Record<string, string> = {
-  '/portal/dashboard':  'Panel',
-  '/portal/takvim':         'Yıllık Takvim',
-  '/portal/siparisler':     'Siparişler',
-  '/portal/siparisler/yeni':'Yeni Talep Oluştur',
-  '/portal/adresler':       'Adres Defteri',
-  '/portal/calisanlar':     'Çalışan Listesi',
-  '/portal/faturalama':     'Faturalama & Bütçe',
-  '/portal/raporlar':       'Raporlar',
   '/admin':                 'Admin Panel',
   '/admin/bekleyen-firmalar':'Bekleyen Firma Onayları',
   '/admin/teklifler':       'Gelen Teklif Talepleri',
@@ -71,10 +68,12 @@ export function PortalShell({ children, auth, isAdmin, badges }: {
 }) {
   const pathname = usePathname() || '/';
   const router = useRouter();
+  const { t } = useT();
   const isAuth = pathname.startsWith('/portal/giris') || pathname.startsWith('/portal/kayit') || pathname.startsWith('/portal/onay-bekliyor');
 
   const nav = (isAdmin ? adminNav : companyNav).map((item) => ({
     ...item,
+    label: item.labelKey ? t(item.labelKey) : item.label,
     badge: badges?.[item.id] || undefined,
   }));
 
@@ -109,7 +108,7 @@ export function PortalShell({ children, auth, isAdmin, badges }: {
             <GaiaLogo size={22} stacked={false} tagline color="#fff" />
           </Link>
           <div style={{ fontSize: 10, letterSpacing: '0.28em', textTransform: 'uppercase', color: 'rgba(255,255,255,0.55)', marginTop: 8 }}>
-            {isAdmin ? 'Admin Portal' : 'Kurumsal Portal'}
+            {isAdmin ? t('shell.adminPortal') : t('shell.corporatePortal')}
           </div>
         </div>
 
@@ -149,17 +148,17 @@ export function PortalShell({ children, auth, isAdmin, badges }: {
               <div style={{ fontSize: 13, fontWeight: 500, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                 {auth?.name || 'GAIA Admin'}
               </div>
-              <div style={{ fontSize: 11, color: 'rgba(255,255,255,0.6)' }}>{auth?.company || (isAdmin ? 'Yönetici' : '')}</div>
+              <div style={{ fontSize: 11, color: 'rgba(255,255,255,0.6)' }}>{auth?.company || (isAdmin ? t('shell.admin') : '')}</div>
             </div>
-            <button onClick={onLogout} title="Çıkış" style={{
+            <button onClick={onLogout} title={t('shell.logout')} style={{
               color: 'rgba(255,255,255,0.85)', padding: '6px 10px',
               fontSize: 11, letterSpacing: '0.16em', textTransform: 'uppercase',
               border: '1px solid rgba(255,255,255,0.2)', borderRadius: 4,
               cursor: 'pointer', background: 'transparent',
-            }}>Çıkış</button>
+            }}>{t('shell.logout')}</button>
           </div>
           <Link href="/" style={{ display: 'block', textAlign: 'center', marginTop: 14, fontSize: 11, color: 'rgba(255,255,255,0.5)', cursor: 'pointer', letterSpacing: '0.16em', textTransform: 'uppercase', textDecoration: 'none' }}>
-            ← Siteye Dön
+            {t('shell.backToSite')}
           </Link>
         </div>
       </aside>
@@ -184,6 +183,7 @@ export function PortalShell({ children, auth, isAdmin, badges }: {
 
 export function PortalTopBar({ auth, pathname, minimal }: { auth?: any; pathname?: string; minimal?: boolean }) {
   const router = useRouter();
+  const { t } = useT();
   if (minimal) {
     return (
       <header style={{
@@ -193,13 +193,17 @@ export function PortalTopBar({ auth, pathname, minimal }: { auth?: any; pathname
       }}>
         <Link href="/" style={{ cursor: 'pointer' }}><GaiaLogo size={22} stacked={false} tagline /></Link>
         <div style={{ flex: 1 }} />
-        <Link href="/" style={{ fontSize: 11, letterSpacing: '0.22em', textTransform: 'uppercase', color: 'var(--ink-60)', cursor: 'pointer', textDecoration: 'none' }}>← Siteye Dön</Link>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 18 }}>
+          <LangSwitch />
+          <Link href="/" style={{ fontSize: 11, letterSpacing: '0.22em', textTransform: 'uppercase', color: 'var(--ink-60)', cursor: 'pointer', textDecoration: 'none' }}>{t('shell.backToSite')}</Link>
+        </div>
       </header>
     );
   }
 
   const path = pathname || '';
-  const title = titleMap[path] || (path.startsWith('/portal/siparisler/') ? 'Sipariş Detayı' : '');
+  const titleKey = companyTitleKeys[path];
+  const title = titleKey ? t(titleKey) : titleMap[path] || (path.startsWith('/portal/siparisler/') ? t('title.orderDetail') : '');
 
   return (
     <header style={{
@@ -210,9 +214,10 @@ export function PortalTopBar({ auth, pathname, minimal }: { auth?: any; pathname
     }}>
       <h1 className="serif" style={{ fontSize: 24, fontWeight: 500 }}>{title}</h1>
       <div style={{ flex: 1 }} />
+      <LangSwitch />
       {!auth?.type?.includes('admin') && (
         <PortalButton variant="primary" size="md" icon={<Icons.Plus size={14} />} onClick={() => router.push('/portal/siparisler/yeni')}>
-          Yeni Talep
+          {t('shell.newRequest')}
         </PortalButton>
       )}
       <button style={{ position: 'relative', padding: 8 }}>

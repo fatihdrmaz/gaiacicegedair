@@ -1,6 +1,9 @@
 // Portal mock data — pure data, no React/JSX.
 
 export type PortalOrder = {
+  // Ham değerler — arayüz kendi dilinde göstermek için (palette.* / template.* çeviri anahtarları)
+  paletteId?: string;
+  templateKey?: string;
   id: string;
   company: string;
   type: string;

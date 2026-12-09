@@ -1,4 +1,5 @@
 import { clientIp, initCheckoutForm } from "@/lib/iyzico";
+import { requestLang } from "@/lib/i18n/server";
 
 type Company = { id: string; email: string | null; phone: string | null; contact_name: string | null };
 type Order = { id: string; template: string | null; address_text: string | null; city: string | null; budget: number | string | null };
@@ -15,6 +16,8 @@ export async function startCorporateCheckout(req: Request, order: Order, company
     total: price,
     callbackUrl: `${siteUrl}/api/odeme/callback`,
     ip: clientIp(req),
+    // iyzico ödeme sayfası firmanın portal dilinde açılır
+    locale: await requestLang(),
     buyer: {
       id: company.id,
       name: contact.split(" ")[0] || "GAIA",

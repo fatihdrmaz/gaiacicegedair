@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { errorTranslator } from "@/lib/i18n/server";
 import { z } from "zod";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -28,6 +29,7 @@ async function resolveCompany() {
 }
 
 export async function POST(req: Request) {
+  const L = await errorTranslator();
   const ctx = await resolveCompany();
   if ("error" in ctx) {
     return NextResponse.json({ error: ctx.error }, { status: ctx.status });
@@ -37,13 +39,13 @@ export async function POST(req: Request) {
   try {
     body = await req.json();
   } catch {
-    return NextResponse.json({ error: "Geçersiz istek" }, { status: 400 });
+    return NextResponse.json({ error: L("Geçersiz istek") }, { status: 400 });
   }
 
   const parsed = createSchema.safeParse(body);
   if (!parsed.success) {
     return NextResponse.json(
-      { error: parsed.error.issues[0]?.message || "Form hatalı" },
+      { error: L(parsed.error.issues[0]?.message || "Form hatalı") },
       { status: 422 },
     );
   }
@@ -66,12 +68,13 @@ export async function POST(req: Request) {
 
   if (error) {
     console.error("[portal/calisan] insert hatası:", error);
-    return NextResponse.json({ error: "Çalışan eklenemedi" }, { status: 500 });
+    return NextResponse.json({ error: L("Çalışan eklenemedi") }, { status: 500 });
   }
   return NextResponse.json({ ok: true, id: data.id });
 }
 
 export async function DELETE(req: Request) {
+  const L = await errorTranslator();
   const ctx = await resolveCompany();
   if ("error" in ctx) {
     return NextResponse.json({ error: ctx.error }, { status: ctx.status });
@@ -79,7 +82,7 @@ export async function DELETE(req: Request) {
 
   const id = new URL(req.url).searchParams.get("id");
   if (!id) {
-    return NextResponse.json({ error: "id gerekli" }, { status: 400 });
+    return NextResponse.json({ error: L("id gerekli") }, { status: 400 });
   }
 
   const admin = createAdminClient();
@@ -91,7 +94,7 @@ export async function DELETE(req: Request) {
 
   if (error) {
     console.error("[portal/calisan] silme hatası:", error);
-    return NextResponse.json({ error: "Çalışan silinemedi" }, { status: 500 });
+    return NextResponse.json({ error: L("Çalışan silinemedi") }, { status: 500 });
   }
   return NextResponse.json({ ok: true });
 }

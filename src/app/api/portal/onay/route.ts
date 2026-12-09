@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { userLang } from "@/lib/i18n/server";
 import { z } from "zod";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -55,6 +56,7 @@ export async function POST(req: Request) {
   }
 
   const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || "https://www.gaiacicegedair.com";
+  const lang = await userLang(admin, company.user_id);
 
   if (action === "approve") {
     await admin
@@ -77,11 +79,14 @@ export async function POST(req: Request) {
       if (company.email) {
         await sendMail({
           to: company.email,
-          subject: "Kurumsal başvurunuz onaylandı — GAIA Çiçeğe Dair",
+          subject: lang === "en"
+            ? "Your corporate account has been approved — GAIA Çiçeğe Dair"
+            : "Kurumsal başvurunuz onaylandı — GAIA Çiçeğe Dair",
           react: FirmaOnaylandiEmail({
-            companyName: company.name || "Firmanız",
-            contactName: company.contact_name || "Yetkili",
+            companyName: company.name || (lang === "en" ? "your company" : "Firmanız"),
+            contactName: company.contact_name || (lang === "en" ? "Sir/Madam" : "Yetkili"),
             loginUrl: `${siteUrl}/portal/giris`,
+            lang,
           }),
         });
       }
@@ -102,11 +107,14 @@ export async function POST(req: Request) {
     if (company.email) {
       await sendMail({
         to: company.email,
-        subject: "Kurumsal başvurunuz hakkında — GAIA Çiçeğe Dair",
+        subject: lang === "en"
+          ? "About your corporate application — GAIA Çiçeğe Dair"
+          : "Kurumsal başvurunuz hakkında — GAIA Çiçeğe Dair",
         react: FirmaReddedildiEmail({
-          companyName: company.name || "Firmanız",
-          contactName: company.contact_name || "Yetkili",
+          companyName: company.name || (lang === "en" ? "your company" : "Firmanız"),
+          contactName: company.contact_name || (lang === "en" ? "Sir/Madam" : "Yetkili"),
           reason,
+          lang,
         }),
       });
     }

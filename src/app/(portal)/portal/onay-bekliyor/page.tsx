@@ -1,2 +1,10 @@
 import { PortalPending } from '@/components/portal/auth';
-export default function OnayBekliyorPage() { return <PortalPending />; }
+import { FloatingLangSwitch } from '@/components/portal/i18n';
+export default function OnayBekliyorPage() {
+  return (
+    <>
+      <FloatingLangSwitch />
+      <PortalPending />
+    </>
+  );
+}

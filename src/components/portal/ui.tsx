@@ -4,6 +4,7 @@
 import React from 'react';
 import { Icons } from '@/components/shared/icons';
 import { getMockPortalState, type PortalState } from '@/lib/portal-data';
+import { useT } from '@/components/portal/i18n';
 
 const PORTAL_KEY = 'gaia-portal';
 
@@ -80,6 +81,7 @@ export function StatCard({ label, value, hint, trend, icon }: { label: string; v
 }
 
 export function StatusBadge({ status, size = 'md' }: { status: string; size?: 'sm' | 'md' }) {
+  const { statusLabel } = useT();
   const map: Record<string, { bg: string; fg: string; label: string }> = {
     'pending':    { bg: '#FFF4E5', fg: '#995200', label: 'İncelemede' },
     'approved':   { bg: '#E5F0FF', fg: '#1F5DAB', label: 'Onaylandı' },
@@ -98,7 +100,7 @@ export function StatusBadge({ status, size = 'md' }: { status: string; size?: 's
       ...sz, background: c.bg, color: c.fg, borderRadius: 999, letterSpacing: '0.12em',
       textTransform: 'uppercase', fontWeight: 500, whiteSpace: 'nowrap',
     }}>
-      {c.label}
+      {statusLabel(map[status] ? status : 'pending')}
     </span>
   );
 }
