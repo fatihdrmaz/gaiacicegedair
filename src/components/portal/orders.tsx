@@ -162,7 +162,7 @@ export function PortalOrderNew({ state }: { state: PortalState }) {
   const [newId, setNewId] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
-  const [products, setProducts] = useState<{ id: string; name: string; description: string; price: number; imageUrl: string | null }[] | null>(null);
+  const [products, setProducts] = useState<{ id: string; name: string; description: string; price: number; imageUrl: string | null; vatRate: number; vatAmount: number; total: number }[] | null>(null);
   const [agreed, setAgreed] = useState(false);
   const update = (k: string, v: any) => setData((d: any) => ({ ...d, [k]: v }));
 
@@ -302,7 +302,7 @@ export function PortalOrderNew({ state }: { state: PortalState }) {
               {products.map(p => {
                 const sel = data.productId === p.id;
                 return (
-                  <button key={p.id} onClick={() => { update('productId', p.id); update('type', p.name); update('amount', p.price); }}
+                  <button key={p.id} onClick={() => { update('productId', p.id); update('type', p.name); update('amount', p.total); update('netAmount', p.price); update('vatRate', p.vatRate); update('vatAmount', p.vatAmount); }}
                     style={{
                       padding: 18, textAlign: 'left', background: sel ? 'var(--accent-soft)' : 'var(--paper-warm)',
                       border: '1px solid ' + (sel ? 'var(--accent)' : 'var(--line)'),
@@ -320,7 +320,10 @@ export function PortalOrderNew({ state }: { state: PortalState }) {
                       <div style={{ fontSize: 14, fontWeight: 500 }}>{p.name}</div>
                       {p.description && <div style={{ fontSize: 12, color: 'var(--ink-60)', marginTop: 3 }}>{p.description}</div>}
                     </div>
-                    <div style={{ fontSize: 13, color: 'var(--accent)', fontWeight: 500 }}>{fmtTL(p.price)}</div>
+                    <div>
+                      <div style={{ fontSize: 13, color: 'var(--accent)', fontWeight: 500 }}>{fmtTL(p.price)} <span style={{ fontWeight: 400 }}>{t('orders.price.plusVat')}</span></div>
+                      <div style={{ fontSize: 11.5, color: 'var(--ink-60)', marginTop: 2 }}>{t('orders.price.inclVat', { amount: fmtTL(p.total) })}</div>
+                    </div>
                   </button>
                 );
               })}
@@ -413,6 +416,13 @@ export function PortalOrderNew({ state }: { state: PortalState }) {
                   <div className="overline" style={{ color: 'rgba(255,255,255,0.8)' }}>{t('orders.field.amount')}</div>
                   <div className="serif" style={{ fontSize: 42, marginTop: 8, lineHeight: 1 }}>{fmtTL(Number(data.amount) || 0)}</div>
                   <div style={{ fontSize: 12, opacity: 0.8, marginTop: 6 }}>{t('orders.wizard.review.paymentNote')}</div>
+                  {data.netAmount !== undefined && (
+                    <div style={{ marginTop: 14, paddingTop: 12, borderTop: '1px solid rgba(255,255,255,0.25)', display: 'flex', flexDirection: 'column', gap: 6, fontSize: 12.5 }}>
+                      <div style={{ display: 'flex', justifyContent: 'space-between' }}><span>{t('orders.price.subtotal')}</span><span>{fmtTL(Number(data.netAmount) || 0)}</span></div>
+                      <div style={{ display: 'flex', justifyContent: 'space-between' }}><span>{t('orders.price.vat', { rate: Number(data.vatRate) || 0 })}</span><span>{fmtTL(Number(data.vatAmount) || 0)}</span></div>
+                      <div style={{ display: 'flex', justifyContent: 'space-between', fontWeight: 600 }}><span>{t('orders.price.total')}</span><span>{fmtTL(Number(data.amount) || 0)}</span></div>
+                    </div>
+                  )}
                 </PortalCard>
                 <label style={{ marginTop: 16, display: 'flex', gap: 10, fontSize: 12.5, lineHeight: 1.55, color: 'var(--ink-60)', cursor: 'pointer', alignItems: 'flex-start' }}>
                   <input
@@ -618,7 +628,15 @@ export function PortalOrderDetail({ orderId, state }: { orderId: string; state: 
               {o.phone && <DetailLine label={t('orders.field.contactPhone')} value={o.phone} />}
               <DetailLine label={t('orders.field.address')} value={[o.addr, o.city].filter(Boolean).join(', ') || '—'} />
               <DetailLine label={t('orders.detail.delivery')} value={`${fmtDate(o.date)}`} />
-              <DetailLine label={t('orders.field.amount')} value={fmtTL(o.amount)} />
+              {o.netAmount !== undefined ? (
+                <>
+                  <DetailLine label={t('orders.price.subtotal')} value={fmtTL(o.netAmount)} />
+                  <DetailLine label={t('orders.price.vat', { rate: o.vatRate || 0 })} value={fmtTL(o.vatAmount || 0)} />
+                  <DetailLine label={t('orders.price.total')} value={fmtTL(o.amount)} />
+                </>
+              ) : (
+                <DetailLine label={t('orders.field.amount')} value={fmtTL(o.amount)} />
+              )}
               {o.palette && <DetailLine label={t('orders.field.palette')} value={paletteLabel(o)} />}
               {o.concept && <DetailLine label={t('orders.field.concept')} value={o.concept} />}
               {o.note && <DetailLine label={t('orders.field.cardNote')} value={`"${o.note}"`} />}

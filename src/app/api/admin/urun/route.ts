@@ -22,6 +22,7 @@ const createSchema = z.object({
   name: z.string().min(1, "Ürün adı gerekli"),
   description: z.string().optional().default(""),
   basePrice: z.number().optional().default(0),
+  vatRate: z.number().min(0).max(100).optional().default(20),
   imageUrl: z.string().url().nullable().optional(),
 });
 
@@ -30,6 +31,7 @@ const patchSchema = z.object({
   name: z.string().optional(),
   description: z.string().optional(),
   basePrice: z.number().optional(),
+  vatRate: z.number().min(0).max(100).optional(),
   active: z.boolean().optional(),
   imageUrl: z.string().url().nullable().optional(),
 });
@@ -58,6 +60,7 @@ export async function POST(req: Request) {
       name: parsed.data.name,
       description: parsed.data.description || null,
       base_price: parsed.data.basePrice,
+      vat_rate: parsed.data.vatRate,
       ...(parsed.data.imageUrl ? { image_url: parsed.data.imageUrl } : {}),
     })
     .select("id")
@@ -76,13 +79,14 @@ export async function PATCH(req: Request) {
   try { body = await req.json(); } catch { return NextResponse.json({ error: "Geçersiz istek" }, { status: 400 }); }
   const parsed = patchSchema.safeParse(body);
   if (!parsed.success) return NextResponse.json({ error: "Geçersiz veri" }, { status: 422 });
-  const { id, name, description, basePrice, active, imageUrl } = parsed.data;
+  const { id, name, description, basePrice, vatRate, active, imageUrl } = parsed.data;
   const patch: Record<string, unknown> = {};
   if (name !== undefined) patch.name = name;
   if (description !== undefined) patch.description = description || null;
   if (basePrice !== undefined) patch.base_price = basePrice;
   if (active !== undefined) patch.active = active;
   if (imageUrl !== undefined) patch.image_url = imageUrl;
+  if (vatRate !== undefined) patch.vat_rate = vatRate;
   const admin = createAdminClient();
   const { error } = await admin.from("products").update(patch).eq("id", id);
   if (error) {

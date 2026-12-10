@@ -4,6 +4,7 @@ import { useState, useEffect, useCallback } from 'react';
 import { useRouter } from 'next/navigation';
 import { PortalCard, PortalButton, PortalInput, PortalSelect, StatusBadge, Avatar, fmtTL, fmtDate } from '@/components/portal/ui';
 import { Icons } from '@/components/shared/icons';
+import { withVat } from '@/lib/vat';
 import type { PortalOrder } from '@/lib/portal-data';
 
 type Company = {
@@ -98,8 +99,8 @@ export function PortalAdminCompanies() {
 
 type Detail = {
   company: Company & { tax_no?: string; address?: string };
-  products: { id: string; name: string; description: string | null; base_price: number }[];
-  assignments: { id: string; price: number; product_id: string; products: { name: string; description: string | null } | null }[];
+  products: { id: string; name: string; description: string | null; base_price: number; vat_rate?: number | string }[];
+  assignments: { id: string; price: number; product_id: string; products: { name: string; description: string | null; vat_rate?: number | string } | null }[];
   orders: PortalOrder[];
 };
 
@@ -222,7 +223,7 @@ export function PortalAdminCompanyDetail({ companyId }: { companyId: string }) {
               options={[{ value: '', label: 'Ürün seçin…' }, ...d.products.map(p => ({ value: p.id, label: p.name }))]} />
           </div>
           <div style={{ width: 140 }}>
-            <PortalInput label="Firma fiyatı (₺)" type="number" value={price} onChange={e => setPrice(e.target.value)} placeholder="0" />
+            <PortalInput label="Firma fiyatı (₺, KDV hariç)" type="number" value={price} onChange={e => setPrice(e.target.value)} placeholder="0" />
           </div>
           <PortalButton variant="primary" onClick={assign} disabled={busy}>{busy ? '…' : 'Ata / Güncelle'}</PortalButton>
         </div>
@@ -235,7 +236,12 @@ export function PortalAdminCompanyDetail({ companyId }: { companyId: string }) {
               <div key={a.id} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '10px 14px', background: 'var(--paper-warm)', borderRadius: 6 }}>
                 <div style={{ fontSize: 13.5, fontWeight: 500 }}>{a.products?.name || '—'}</div>
                 <div style={{ display: 'flex', alignItems: 'center', gap: 14 }}>
-                  <span style={{ fontSize: 14, fontWeight: 500, color: 'var(--accent)' }}>{fmtTL(Number(a.price) || 0)}</span>
+                  <span style={{ fontSize: 14, fontWeight: 500, color: 'var(--accent)' }}>
+                    {fmtTL(Number(a.price) || 0)} + KDV
+                    <span style={{ fontSize: 12, fontWeight: 400, color: 'var(--ink-60)', marginLeft: 6 }}>
+                      (KDV dahil {fmtTL(withVat(Number(a.price) || 0, a.products?.vat_rate === undefined ? undefined : Number(a.products.vat_rate)).total)})
+                    </span>
+                  </span>
                   <button onClick={() => unassign(a.id)} title="Kaldır" style={{ padding: 4, color: 'var(--ink-60)', background: 'none', border: 'none', cursor: 'pointer' }}>
                     <Icons.Trash size={14} />
                   </button>

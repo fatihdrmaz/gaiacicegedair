@@ -4,6 +4,10 @@ export type PortalOrder = {
   // Ham değerler — arayüz kendi dilinde göstermek için (palette.* / template.* çeviri anahtarları)
   paletteId?: string;
   templateKey?: string;
+  // KDV kırılımı (yalnızca KDV hariç fiyatla verilen siparişlerde dolu); amount = KDV dahil toplam
+  netAmount?: number;
+  vatRate?: number;
+  vatAmount?: number;
   id: string;
   company: string;
   type: string;

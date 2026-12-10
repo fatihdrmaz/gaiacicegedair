@@ -117,6 +117,11 @@ export const orders = defineMessages({
     'orders.event.status.rejected': 'Reddedildi',
     'orders.event.photoAdded': 'Fotoğraf eklendi',
     'orders.event.update': 'Güncelleme',
+    'orders.price.plusVat': '+ KDV',
+    'orders.price.subtotal': 'Ara toplam (KDV hariç)',
+    'orders.price.vat': 'KDV (%{rate})',
+    'orders.price.total': 'Toplam (KDV dahil)',
+    'orders.price.inclVat': 'KDV dahil {amount}',
   },
   en: {
     'orders.tab.delivered': 'Delivered',
@@ -222,5 +227,10 @@ export const orders = defineMessages({
     'orders.event.status.rejected': 'Rejected',
     'orders.event.photoAdded': 'Photo added',
     'orders.event.update': 'Update',
+    'orders.price.plusVat': '+ VAT',
+    'orders.price.subtotal': 'Subtotal (excl. VAT)',
+    'orders.price.vat': 'VAT ({rate}%)',
+    'orders.price.total': 'Total (incl. VAT)',
+    'orders.price.inclVat': '{amount} incl. VAT',
   },
 });

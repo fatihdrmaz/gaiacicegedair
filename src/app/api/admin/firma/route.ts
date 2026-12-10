@@ -45,7 +45,7 @@ export async function GET(req: Request) {
       admin.from("products").select("*").eq("active", true).order("name"),
       admin
         .from("company_products")
-        .select("id, price, product_id, products(name, description)")
+        .select("id, price, product_id, products(*)")
         .eq("company_id", id),
       admin.from("corporate_orders").select(ORDER_SELECT).eq("company_id", id).not("status", "in", "(awaiting_payment,payment_failed)").order("delivery_date", { ascending: false }),
     ]);

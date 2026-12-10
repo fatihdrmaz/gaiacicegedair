@@ -10,6 +10,7 @@ type Product = {
   name: string;
   description: string | null;
   base_price: number;
+  vat_rate?: number | string;
   active: boolean;
   image_url?: string | null;
 };
@@ -17,17 +18,17 @@ type Product = {
 export function PortalAdminProducts() {
   const [products, setProducts] = useState<Product[]>([]);
   const [loading, setLoading] = useState(true);
-  const [form, setForm] = useState({ name: '', description: '', basePrice: '' });
+  const [form, setForm] = useState({ name: '', description: '', basePrice: '', vatRate: '20' });
   const [busy, setBusy] = useState('');
   const [error, setError] = useState('');
   const [editingId, setEditingId] = useState<string | null>(null);
-  const [edit, setEdit] = useState({ name: '', description: '', basePrice: '' });
+  const [edit, setEdit] = useState({ name: '', description: '', basePrice: '', vatRate: '20' });
 
   const startEdit = (p: Product) => {
     setEditingId(p.id);
-    setEdit({ name: p.name, description: p.description || '', basePrice: String(p.base_price) });
+    setEdit({ name: p.name, description: p.description || '', basePrice: String(p.base_price), vatRate: String(p.vat_rate ?? 20) });
   };
-  const cancelEdit = () => { setEditingId(null); setEdit({ name: '', description: '', basePrice: '' }); };
+  const cancelEdit = () => { setEditingId(null); setEdit({ name: '', description: '', basePrice: '', vatRate: '20' }); };
   const saveEdit = async () => {
     if (!editingId || !edit.name.trim()) return;
     setBusy(editingId);
@@ -39,6 +40,7 @@ export function PortalAdminProducts() {
           name: edit.name.trim(),
           description: edit.description.trim(),
           basePrice: Number(edit.basePrice) || 0,
+          vatRate: Number(edit.vatRate),
         }),
       });
       if (!res.ok) { setError('Güncellenemedi.'); return; }
@@ -66,10 +68,11 @@ export function PortalAdminProducts() {
           name: form.name.trim(),
           description: form.description.trim(),
           basePrice: Number(form.basePrice) || 0,
+          vatRate: Number(form.vatRate),
         }),
       });
       if (!res.ok) { setError('Ürün eklenemedi.'); return; }
-      setForm({ name: '', description: '', basePrice: '' });
+      setForm({ name: '', description: '', basePrice: '', vatRate: '20' });
       load();
     } catch { setError('Bağlantı hatası.'); } finally { setBusy(''); }
   };
@@ -141,7 +144,10 @@ export function PortalAdminProducts() {
         <h3 className="serif" style={{ fontSize: 18, fontWeight: 500, marginBottom: 16 }}>Yeni Ürün</h3>
         <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 16 }} className="form2">
           <PortalInput label="Ürün adı" value={form.name} onChange={e => setForm(f => ({ ...f, name: e.target.value }))} placeholder="Örn: Standart Lobi Aranjmanı" />
-          <PortalInput label="Baz fiyat (₺)" type="number" value={form.basePrice} onChange={e => setForm(f => ({ ...f, basePrice: e.target.value }))} placeholder="0" />
+          <div style={{ display: 'grid', gridTemplateColumns: '1fr 110px', gap: 12 }}>
+            <PortalInput label="Baz fiyat (₺, KDV hariç)" type="number" value={form.basePrice} onChange={e => setForm(f => ({ ...f, basePrice: e.target.value }))} placeholder="0" />
+            <PortalInput label="KDV %" type="number" value={form.vatRate} onChange={e => setForm(f => ({ ...f, vatRate: e.target.value }))} />
+          </div>
           <div style={{ gridColumn: 'span 2' }}>
             <PortalTextarea label="Açıklama" value={form.description} onChange={e => setForm(f => ({ ...f, description: e.target.value }))} rows={2} />
           </div>
@@ -164,7 +170,10 @@ export function PortalAdminProducts() {
             <div>
               <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 16 }} className="form2">
                 <PortalInput label="Ürün adı" value={edit.name} onChange={e => setEdit(f => ({ ...f, name: e.target.value }))} />
-                <PortalInput label="Baz fiyat (₺)" type="number" value={edit.basePrice} onChange={e => setEdit(f => ({ ...f, basePrice: e.target.value }))} />
+                <div style={{ display: 'grid', gridTemplateColumns: '1fr 110px', gap: 12 }}>
+                  <PortalInput label="Baz fiyat (₺, KDV hariç)" type="number" value={edit.basePrice} onChange={e => setEdit(f => ({ ...f, basePrice: e.target.value }))} />
+                  <PortalInput label="KDV %" type="number" value={edit.vatRate} onChange={e => setEdit(f => ({ ...f, vatRate: e.target.value }))} />
+                </div>
                 <div style={{ gridColumn: 'span 2' }}>
                   <PortalTextarea label="Açıklama" value={edit.description} onChange={e => setEdit(f => ({ ...f, description: e.target.value }))} rows={2} />
                 </div>
@@ -199,7 +208,7 @@ export function PortalAdminProducts() {
                   {!p.active && <span style={{ marginLeft: 8, fontSize: 11, color: '#995200' }}>(pasif)</span>}
                 </div>
                 {p.description && <div style={{ fontSize: 13, color: 'var(--ink-60)', marginTop: 4 }}>{p.description}</div>}
-                <div style={{ fontSize: 13, color: 'var(--accent)', marginTop: 6 }}>Baz fiyat: {fmtTL(Number(p.base_price) || 0)}</div>
+                <div style={{ fontSize: 13, color: 'var(--accent)', marginTop: 6 }}>Baz fiyat: {fmtTL(Number(p.base_price) || 0)} + KDV (%{Number(p.vat_rate ?? 20)})</div>
               </div>
               <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
                 <PortalButton size="sm" variant="ghost" onClick={() => startEdit(p)} disabled={busy === p.id}>Düzenle</PortalButton>

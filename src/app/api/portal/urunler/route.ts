@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
+import { withVat } from "@/lib/vat";
 
 // Giriş yapmış kurumsal kullanıcının firmasına tanımlı ürünler
 export async function GET() {
@@ -24,7 +25,7 @@ export async function GET() {
   const products = (data || [])
     .map((r) => {
       const p = r.products as unknown as
-        | { id: string; name: string; description: string | null; active: boolean; image_url?: string | null }
+        | { id: string; name: string; description: string | null; active: boolean; image_url?: string | null; vat_rate?: number | string }
         | null;
       if (!p || !p.active) return null;
       return {
@@ -33,9 +34,10 @@ export async function GET() {
         description: p.description || "",
         price: Number(r.price) || 0,
         imageUrl: p.image_url || null,
+        ...(() => { const v = withVat(Number(r.price) || 0, p.vat_rate === undefined ? undefined : Number(p.vat_rate)); return { vatRate: v.vatRate, vatAmount: v.vatAmount, total: v.total }; })(),
       };
     })
-    .filter((x): x is { id: string; name: string; description: string; price: number; imageUrl: string | null } => x !== null);
+    .filter((x): x is NonNullable<typeof x> => x !== null);
 
   return NextResponse.json({ products });
 }

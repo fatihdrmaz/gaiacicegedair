@@ -9,6 +9,7 @@ import { SiparisDurumuEmail } from "@/emails/siparis-durumu";
 import { TEMPLATE_LABELS } from "@/lib/portal-map";
 import { iyzicoConfigured } from "@/lib/iyzico";
 import { startCorporateCheckout } from "@/lib/corporate-checkout";
+import { withVat } from "@/lib/vat";
 
 const createSchema = z.object({
   productId: z.string().uuid("Ürün seçilmedi"),
@@ -81,7 +82,7 @@ export async function POST(req: Request) {
   // Ürün firmaya tanımlı mı? Fiyat sunucuda belirlenir.
   const { data: cp } = await admin
     .from("company_products")
-    .select("price, products(name)")
+    .select("price, products(*)")
     .eq("company_id", company.id)
     .eq("product_id", d.productId)
     .maybeSingle();
@@ -92,34 +93,46 @@ export async function POST(req: Request) {
       { status: 403 },
     );
   }
-  const price = Number(cp.price) || 0;
-  const productName =
-    (cp.products as unknown as { name?: string } | null)?.name || "Ürün";
+  const product = cp.products as unknown as { name?: string; vat_rate?: number | string } | null;
+  // Firma fiyatı KDV hariçtir; iyzico'dan KDV dahil toplam çekilir.
+  const vat = withVat(Number(cp.price) || 0, product?.vat_rate === undefined ? undefined : Number(product.vat_rate));
+  const price = vat.total;
+  const productName = product?.name || "Ürün";
 
-  const { data: order, error } = await admin
+  const baseRow = {
+    company_id: company.id,
+    created_by: user.id,
+    product_id: d.productId,
+    template: productName,
+    recipient_name: d.recipient,
+    recipient_phone: d.recipientPhone || null,
+    address_id: d.addrId || null,
+    address_text: d.addr || null,
+    city: d.city || null,
+    delivery_date: d.date,
+    delivery_time: d.time || "10:00",
+    concept: d.concept || null,
+    palette: d.palette || null,
+    note: d.note || null,
+    budget: price,
+    requires_approval: false,
+    // Kartla ödenen siparişler ödeme gelene kadar listelere/Kanban'a girmez
+    status: iyzicoConfigured ? "awaiting_payment" : "pending",
+  };
+  const vatColumns = { net_amount: vat.netAmount, vat_rate: vat.vatRate, vat_amount: vat.vatAmount };
+  let { data: order, error } = await admin
     .from("corporate_orders")
-    .insert({
-      company_id: company.id,
-      created_by: user.id,
-      product_id: d.productId,
-      template: productName,
-      recipient_name: d.recipient,
-      recipient_phone: d.recipientPhone || null,
-      address_id: d.addrId || null,
-      address_text: d.addr || null,
-      city: d.city || null,
-      delivery_date: d.date,
-      delivery_time: d.time || "10:00",
-      concept: d.concept || null,
-      palette: d.palette || null,
-      note: d.note || null,
-      budget: price,
-      requires_approval: false,
-      // Kartla ödenen siparişler ödeme gelene kadar listelere/Kanban'a girmez
-      status: iyzicoConfigured ? "awaiting_payment" : "pending",
-    })
+    .insert({ ...baseRow, ...vatColumns })
     .select("id, template, address_text, city, budget")
     .single();
+  // migration 022 öncesi: KDV kırılımı sütunları yoksa toplamla kaydet
+  if (error && /net_amount|vat_rate|vat_amount/.test(error.message)) {
+    ({ data: order, error } = await admin
+      .from("corporate_orders")
+      .insert(baseRow)
+      .select("id, template, address_text, city, budget")
+      .single());
+  }
 
   if (error || !order) {
     console.error("[portal/siparis] insert hatası:", error);

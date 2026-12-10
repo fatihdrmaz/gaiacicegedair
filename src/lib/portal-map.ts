@@ -58,6 +58,9 @@ type CorporateOrderRow = {
   palette: string | null;
   note: string | null;
   budget: number | null;
+  net_amount?: number | string | null;
+  vat_rate?: number | string | null;
+  vat_amount?: number | string | null;
   status: string | null;
   tracking_photos: string[] | null;
   created_at: string;
@@ -93,6 +96,9 @@ export function mapOrder(row: CorporateOrderRow): PortalOrder {
     notes: row.note || row.concept || "",
     palette: row.palette ? PALETTE_LABELS[row.palette] || row.palette : "",
     paletteId: row.palette || "",
+    ...(row.net_amount != null
+      ? { netAmount: Number(row.net_amount), vatRate: Number(row.vat_rate) || 0, vatAmount: Number(row.vat_amount) || 0 }
+      : {}),
     templateKey: TEMPLATE_LABELS[tpl] ? tpl : "",
     concept: row.concept || "",
     note: row.note || "",
