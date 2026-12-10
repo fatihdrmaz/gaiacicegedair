@@ -114,7 +114,7 @@ export function PortalLogin() {
             <label style={{ display: 'flex', alignItems: 'center', gap: 8, cursor: 'pointer' }}>
               <input type="checkbox" /> <span>{t('auth.login.remember')}</span>
             </label>
-            <a style={{ color: 'var(--accent)', cursor: 'pointer' }}>{t('auth.login.forgot')}</a>
+            <Link href="/portal/sifremi-unuttum" style={{ color: 'var(--accent)', cursor: 'pointer' }}>{t('auth.login.forgot')}</Link>
           </div>
           {error && (
             <div style={{ padding: '10px 14px', background: '#fdeaea', color: '#9b2c2c', borderRadius: 6, fontSize: 13 }}>{error}</div>

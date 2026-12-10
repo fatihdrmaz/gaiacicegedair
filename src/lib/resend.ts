@@ -7,8 +7,11 @@ export const resend = apiKey ? new Resend(apiKey) : null;
 
 export const MAIL_FROM =
   process.env.MAIL_FROM || "GAIA Çiçeğe Dair <bilgi@gaiacicegedair.com>";
-export const GAIA_NOTIFY_EMAIL =
-  process.env.GAIA_NOTIFY_EMAIL || "bilgi@gaiacicegedair.com";
+// Virgülle birden fazla adres verilebilir: "info@gaiacicegedair.com,melike@gaiacicegedair.com"
+export const GAIA_NOTIFY_EMAIL = (process.env.GAIA_NOTIFY_EMAIL || "info@gaiacicegedair.com")
+  .split(",")
+  .map((s) => s.trim())
+  .filter(Boolean);
 
 type SendArgs = {
   to: string | string[];

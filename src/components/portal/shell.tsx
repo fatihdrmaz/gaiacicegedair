@@ -9,6 +9,7 @@ import { Logo as GaiaLogo } from '@/components/shared/logo';
 import { Avatar, PortalButton } from '@/components/portal/ui';
 import { createClient } from '@/lib/supabase/client';
 import { LangSwitch, useT } from '@/components/portal/i18n';
+import { ChangePasswordModal } from '@/components/portal/password';
 import type { MsgKey } from '@/lib/i18n';
 
 type NavItem = { id: string; label: string; icon: string; badge?: number; href: string; labelKey?: MsgKey };
@@ -69,6 +70,7 @@ export function PortalShell({ children, auth, isAdmin, badges }: {
   const pathname = usePathname() || '/';
   const router = useRouter();
   const { t } = useT();
+  const [pwOpen, setPwOpen] = React.useState(false);
   const isAuth = pathname.startsWith('/portal/giris') || pathname.startsWith('/portal/kayit') || pathname.startsWith('/portal/onay-bekliyor');
 
   const nav = (isAdmin ? adminNav : companyNav).map((item) => ({
@@ -157,12 +159,16 @@ export function PortalShell({ children, auth, isAdmin, badges }: {
               cursor: 'pointer', background: 'transparent',
             }}>{t('shell.logout')}</button>
           </div>
-          <Link href="/" style={{ display: 'block', textAlign: 'center', marginTop: 14, fontSize: 11, color: 'rgba(255,255,255,0.5)', cursor: 'pointer', letterSpacing: '0.16em', textTransform: 'uppercase', textDecoration: 'none' }}>
+          <button onClick={() => setPwOpen(true)} style={{ display: 'block', width: '100%', marginTop: 12, fontSize: 11, color: 'rgba(255,255,255,0.7)', cursor: 'pointer', letterSpacing: '0.16em', textTransform: 'uppercase', background: 'transparent', border: 'none' }}>
+            {t('auth.pw.change.title')}
+          </button>
+          <Link href="/" style={{ display: 'block', textAlign: 'center', marginTop: 10, fontSize: 11, color: 'rgba(255,255,255,0.5)', cursor: 'pointer', letterSpacing: '0.16em', textTransform: 'uppercase', textDecoration: 'none' }}>
             {t('shell.backToSite')}
           </Link>
         </div>
       </aside>
 
+      {pwOpen && <ChangePasswordModal onClose={() => setPwOpen(false)} />}
       <main style={{ minHeight: '100vh', overflow: 'hidden' }}>
         <PortalTopBar auth={auth} pathname={pathname} />
         <div style={{ padding: '24px 36px 60px' }}>
